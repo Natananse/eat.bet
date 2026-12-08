@@ -1,0 +1,31 @@
+{
+	"dependencies": {
+		"@paralleldrive/cuid2": "^2.3.1",
+		"@prisma/client": "^6.19.3",
+		"@repo/config": "workspace:*",
+		"drizzle-orm": "^0.45.2",
+		"drizzle-zod": "^0.8.3",
+		"pg": "^8.22.0",
+		"zod": "^4.4.3"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.6",
+		"@repo/tsconfig": "workspace:*",
+		"@types/node": "^24.13.3",
+		"dotenv-cli": "^10.0.0",
+		"drizzle-kit": "^0.31.10",
+		"prisma": "^6.19.3",
+		"prisma-zod-generator": "^1.32.2"
+	},
+	"main": "./index.ts",
+	"name": "@repo/database",
+	"scripts": {
+		"generate": "prisma generate --no-hints --schema=./prisma/schema.prisma",
+		"push": "dotenv -c -e ../../.env -- prisma db push --skip-generate --schema=./prisma/schema.prisma",
+		"migrate": "dotenv -c -e ../../.env -- prisma migrate dev --schema=./prisma/schema.prisma",
+		"studio": "dotenv -c -e ../../.env -- prisma studio --schema=./prisma/schema.prisma",
+		"type-check": "tsc --noEmit"
+	},
+	"types": "./**/.tsx",
+	"version": "0.0.0"
+}

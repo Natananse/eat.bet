@@ -1,0 +1,14 @@
+{
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.6",
+		"@repo/tsconfig": "workspace:*",
+		"@types/node": "^24.13.3"
+	},
+	"main": "./index.ts",
+	"name": "@repo/utils",
+	"scripts": {
+		"type-check": "tsc --noEmit"
+	},
+	"types": "./**/.tsx",
+	"version": "0.0.0"
+}

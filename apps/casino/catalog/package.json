@@ -1,0 +1,10 @@
+{
+  "name": "eatbet-public-catalog-importer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "refresh": "node refresh.mjs",
+    "artwork": "node cache-artwork.mjs"
+  },
+  "dependencies": { "playwright-core": "1.65.2" }
+}

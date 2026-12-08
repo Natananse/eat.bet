@@ -1,0 +1,319 @@
+.keno-dialog {
+	--keno-accent: #28ed98;
+	--keno-muted: #afb5b2;
+	--keno-edge: #343b38;
+	box-sizing: border-box;
+	position: fixed;
+	inset: 0;
+	width: min(850px, calc(100% - 32px));
+	max-width: none;
+	max-height: calc(100dvh - 32px);
+	margin: auto;
+	padding: 0;
+	border: 1px solid var(--keno-edge);
+	border-radius: 14px;
+	overflow: auto;
+	overscroll-behavior: contain;
+	background: #0b0e0d;
+	color: #f3f7f5;
+	color-scheme: dark;
+	font: inherit;
+}
+
+.keno-dialog::backdrop {
+	background: rgb(0 0 0 / 78%);
+	backdrop-filter: blur(4px);
+}
+.keno-sheet {
+	padding: clamp(16px, 3vw, 28px);
+}
+.keno-dialog :is(h2, h3, p) {
+	margin: 0;
+}
+.keno-dialog button,
+.keno-dialog input {
+	font: inherit;
+}
+.keno-dialog button {
+	cursor: pointer;
+}
+.keno-dialog button:disabled {
+	cursor: default;
+}
+.keno-dialog :is(button, input, summary):focus-visible {
+	outline: 2px solid var(--keno-accent);
+	outline-offset: 2px;
+}
+.keno-header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 24px;
+}
+.keno-header img {
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+	border-radius: 8px;
+}
+.keno-header h2 {
+	color: #fff;
+	font-size: clamp(21px, 3.5vw, 28px);
+	line-height: 1.2;
+}
+.keno-header p {
+	margin-top: 3px;
+	color: var(--keno-muted);
+	font-size: 13px;
+}
+.keno-dialog .keno-close {
+	flex: none;
+	margin-left: auto;
+	border: 1px solid var(--keno-edge);
+	border-radius: 50%;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	background: #191f1c;
+	color: #e2ece6;
+	font-size: 27px;
+	line-height: 35px;
+}
+.keno-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(200px, 0.54fr);
+	align-items: start;
+	gap: 24px;
+}
+.keno-board-heading,
+.keno-balance {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 5px 12px;
+}
+.keno-board-heading h3,
+.keno-result h3 {
+	font-size: 18px;
+	line-height: 1.3;
+}
+.keno-board-heading span,
+.keno-balance span {
+	color: var(--keno-muted);
+	font-size: 13px;
+}
+.keno-tools {
+	display: flex;
+	gap: 7px;
+	margin: 12px 0;
+}
+.keno-tools button,
+.keno-load button {
+	padding: 6px 12px;
+	min-height: 36px;
+	color: #edf5f0;
+	background: #1d2521;
+	border: 1px solid var(--keno-edge);
+	border-radius: 6px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.keno-tools button:disabled {
+	color: #8c938e;
+	background: #151917;
+}
+.keno-numbers {
+	display: grid;
+	grid-template-columns: repeat(8, minmax(0, 1fr));
+	gap: 5px;
+}
+.keno-numbers button {
+	min-width: 0;
+	min-height: 36px;
+	aspect-ratio: 1.1;
+	padding: 0;
+	border: 1px solid var(--keno-edge);
+	border-radius: 6px;
+	background: #171d1a;
+	color: #eff3f1;
+	font-size: 14px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.keno-numbers button:disabled:not([aria-pressed="true"]) {
+	color: #9ba29f;
+}
+.keno-numbers button[data-drawn="true"] {
+	background: #273e32;
+	border-color: #87cba7;
+}
+.keno-numbers button[aria-pressed="true"] {
+	color: #00180e;
+	background: var(--keno-accent);
+	border-color: var(--keno-accent);
+}
+.keno-numbers button[aria-pressed="true"][data-drawn="true"] {
+	box-shadow: inset 0 0 0 2px #153b27;
+}
+.keno-ticket {
+	padding: 16px;
+	border: 1px solid var(--keno-edge);
+	border-radius: 9px;
+	background: #121714;
+}
+.keno-balance {
+	margin-bottom: 18px;
+}
+.keno-balance strong {
+	color: #eaf9f1;
+	font-size: 16px;
+}
+.keno-ticket label {
+	display: block;
+	margin-bottom: 6px;
+	font-size: 14px;
+	font-weight: 600;
+}
+.keno-ticket input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 42px;
+	padding: 8px 12px;
+	border: 1px solid #47534c;
+	border-radius: 6px;
+	background: #090c0a;
+	color: #fff;
+	font-size: 16px;
+}
+.keno-ticket p,
+.keno-result p {
+	color: var(--keno-muted);
+	font-size: 13px;
+	line-height: 1.5;
+	margin-top: 10px;
+}
+.keno-ticket p.keno-error {
+	color: #ffb3ab;
+}
+.keno-dialog .keno-primary {
+	display: block;
+	width: 100%;
+	margin-top: 14px;
+	border: 0;
+	border-radius: 6px;
+	padding: 11px 14px;
+	background: var(--keno-accent);
+	color: #00160b;
+	font-weight: 700;
+	font-size: 15px;
+}
+.keno-dialog .keno-primary:disabled {
+	color: #a8b2ac;
+	background: #34423a;
+}
+.keno-rules {
+	margin-top: 18px;
+	padding-top: 14px;
+	border-top: 1px solid var(--keno-edge);
+}
+.keno-rules summary {
+	cursor: pointer;
+	color: #dce5df;
+	font-size: 14px;
+	font-weight: 600;
+}
+.keno-rules table {
+	width: 100%;
+	text-align: left;
+	margin-top: 16px;
+	border-collapse: collapse;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.keno-rules caption {
+	text-align: left;
+	margin-bottom: 6px;
+	font-weight: 700;
+}
+.keno-rules th,
+.keno-rules td {
+	padding: 5px 3px;
+	border-bottom: 1px solid var(--keno-edge);
+}
+.keno-result {
+	margin-top: 18px;
+}
+.keno-result h3 {
+	font-size: 16px;
+}
+.keno-draw {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 6px;
+}
+.keno-draw span {
+	display: inline-grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border: 1px solid #52645a;
+	border-radius: 50%;
+	font-size: 12px;
+	font-weight: 600;
+}
+.keno-draw span[data-hit="true"] {
+	background: var(--keno-accent);
+	color: #05170d;
+	border-color: var(--keno-accent);
+}
+.keno-load {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 90px;
+}
+@media (min-width: 621px) and (hover: hover) {
+	.keno-numbers button:not(:disabled):hover {
+		border-color: var(--keno-accent);
+	}
+	.keno-tools button:not(:disabled):hover,
+	.keno-close:hover {
+		background: #29362d;
+	}
+}
+@media (max-width: 620px) {
+	.keno-dialog {
+		width: 100%;
+		max-height: 100dvh;
+		margin: auto auto 0;
+		border-radius: 12px 12px 0 0;
+	}
+	.keno-sheet {
+		padding: 16px 12px max(18px, env(safe-area-inset-bottom));
+	}
+	.keno-header {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		margin: -16px -12px 16px;
+		padding: 12px;
+		background: #0b0e0d;
+		border-bottom: 1px solid var(--keno-edge);
+	}
+	.keno-result h3 {
+		scroll-margin-top: 86px;
+	}
+	.keno-layout {
+		grid-template-columns: 1fr;
+		gap: 16px;
+	}
+	.keno-numbers button {
+		aspect-ratio: auto;
+		min-height: 40px;
+	}
+	.keno-ticket {
+		padding: 12px;
+	}
+}

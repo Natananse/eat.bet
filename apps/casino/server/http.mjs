@@ -1,0 +1,332 @@
+import {
+	createHash,
+	randomBytes,
+	randomUUID,
+	scrypt,
+	timingSafeEqual,
+} from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+import {
+	initLedger,
+	getHistory,
+	topUp,
+	withdraw,
+	playKeno,
+	kenoRules,
+} from "./ledger.mjs";
+
+import { sendCatalogArtwork } from "./artwork.mjs";
+
+const deriveKey = promisify(scrypt);
+const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
+const dummySalt = randomBytes(16).toString("hex");
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const problem = (status, message) =>
+	Object.assign(new Error(message), { status });
+
+function normalizedPhone(input) {
+	if (typeof input !== "string" || input.length > 32)
+		throw problem(400, "Enter a phone number with its country code.");
+	const phone = input.replace(/[\s()-]/g, "");
+	if (!/^\+[1-9]\d{6,14}$/.test(phone))
+		throw problem(400, "Include a country code, for example +251.");
+	return phone;
+}
+
+async function jsonBody(req) {
+	if (req.headers["content-type"]?.split(";")[0] !== "application/json")
+		throw problem(415, "Send JSON data.");
+	let bytes = 0;
+	const chunks = [];
+	for await (const chunk of req) {
+		bytes += chunk.length;
+		if (bytes > 8192) throw problem(413, "Request is too large.");
+		chunks.push(chunk);
+	}
+	try {
+		const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+		if (data && typeof data === "object" && !Array.isArray(data))
+			return data;
+	} catch {}
+	throw problem(400, "Enter valid request data.");
+}
+
+function send(res, status, data) {
+	res.writeHead(status, {
+		"Content-Type": "application/json; charset=utf-8",
+		"Cache-Control": "no-store",
+		"X-Content-Type-Options": "nosniff",
+	});
+	res.end(JSON.stringify(data));
+}
+
+export function openDatabase(
+	filename = process.env.EATBET_DB ||
+		resolve(
+			process.env.XDG_STATE_HOME || resolve(homedir(), ".local/state"),
+			"eat-bet/test-wallet.sqlite",
+		),
+) {
+	if (filename !== ":memory:")
+		mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
+	const db = new DatabaseSync(filename);
+	db.exec(`
+    PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=FULL;
+    PRAGMA busy_timeout=5000;
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE IF NOT EXISTS players (
+      id TEXT PRIMARY KEY, phone TEXT UNIQUE NOT NULL, salt TEXT NOT NULL,
+      password_hash TEXT NOT NULL, accepted_adult_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS player_sessions (
+      token_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id),
+      expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS session_expiry ON player_sessions(expires_at);
+  `);
+	initLedger(db);
+	return db;
+}
+
+export function createApi(db) {
+	const attempts = new Map();
+	function throttle(ip) {
+		const now = Date.now();
+		const current = attempts.get(ip);
+		if (!current || now >= current.until) {
+			for (const [key, value] of attempts)
+				if (now >= value.until) attempts.delete(key);
+			attempts.set(ip, { count: 1, until: now + 60_000 });
+		} else if (++current.count > 12)
+			throw problem(429, "Too many attempts. Try again in a minute.");
+	}
+	function beginSession(player, credentials) {
+		const token = randomBytes(32).toString("base64url");
+		const now = Date.now();
+		db.exec("BEGIN IMMEDIATE");
+		try {
+			if (credentials) {
+				const saved = db
+					.prepare(
+						`
+          INSERT INTO players (id, phone, salt, password_hash, accepted_adult_at)
+          VALUES (?, ?, ?, ?, ?) ON CONFLICT(phone) DO NOTHING
+        `,
+					)
+					.run(
+						player.id,
+						player.phone,
+						credentials.salt,
+						credentials.encoded,
+						now,
+					);
+				if (!saved.changes)
+					throw problem(
+						409,
+						"This phone number already has an account.",
+					);
+			}
+			db.prepare("DELETE FROM player_sessions WHERE expires_at <= ?").run(
+				now,
+			);
+			db.prepare(
+				"INSERT INTO player_sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)",
+			).run(hash(token), player.id, now + sessionLifetime);
+			db.exec("COMMIT");
+			return token;
+		} catch (error) {
+			db.exec("ROLLBACK");
+			throw error;
+		}
+	}
+	function cookie(token, secure, age) {
+		return `eatbet_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}`;
+	}
+	return async function handle(req, res, next) {
+		const path = (req.url || "").split("?")[0];
+		if (!path.startsWith("/api/")) return next?.();
+		const artworkPrefix = "/api/catalog/art/";
+		if (path.startsWith(artworkPrefix)) return sendCatalogArtwork(req, res, path.slice(artworkPrefix.length));
+		try {
+			const method = req.method;
+			const secure = Boolean(
+				req.socket.encrypted || process.env.EATBET_HTTPS === "1",
+			);
+			const origin = req.headers.origin;
+			if (
+				method === "POST" &&
+				(req.headers["sec-fetch-site"] === "cross-site" ||
+					(origin !== undefined &&
+						origin !==
+							`${secure ? "https" : "http"}://${req.headers.host}`))
+			) {
+				throw problem(403, "Request origin is not allowed.");
+			}
+			const token = req.headers.cookie?.match(
+				/(?:^|;\s*)eatbet_session=([\w-]{43})(?:;|$)/,
+			)?.[1];
+			function sessionUser() {
+				return token
+					? db
+							.prepare(
+								"SELECT p.id,p.phone FROM player_sessions s JOIN players p ON p.id=s.player_id WHERE token_hash=? AND expires_at>?",
+							)
+							.get(hash(token), Date.now())
+					: null;
+			}
+			if (method === "GET" && path === "/api/session")
+				return send(res, 200, {
+					user: sessionUser() || null,
+					mode: "test",
+				});
+			if (method === "GET" && path === "/api/rules")
+				return send(res, 200, {
+					...kenoRules,
+					drawCount: kenoRules.drawSize,
+				});
+			if (
+				method === "POST" &&
+				["/api/auth/register", "/api/auth/login"].includes(path)
+			) {
+				throttle(req.socket.remoteAddress || "local");
+				const data = await jsonBody(req);
+				const phone = normalizedPhone(data.phone);
+				const password = data.password;
+				if (
+					typeof password !== "string" ||
+					password.length < 8 ||
+					password.length > 128
+				)
+					throw problem(
+						400,
+						"Use a password with 8 to 128 characters.",
+					);
+				let player;
+				let credentials;
+				if (path.endsWith("/register")) {
+					if (data.adult !== true)
+						throw problem(400, "Confirm you are at least 21.");
+					const salt = randomBytes(16).toString("hex");
+					const encoded = (
+						await deriveKey(password, salt, 64)
+					).toString("hex");
+					player = { id: randomUUID(), phone };
+					credentials = { salt, encoded };
+				} else {
+					const row = db
+						.prepare("SELECT * FROM players WHERE phone=?")
+						.get(phone);
+					const digest = await deriveKey(
+						password,
+						row?.salt || dummySalt,
+						64,
+					);
+					const matches = timingSafeEqual(
+						digest,
+						row
+							? Buffer.from(row.password_hash, "hex")
+							: Buffer.alloc(64),
+					);
+					if (!row || !matches)
+						throw problem(
+							401,
+							"Check your phone number and password.",
+						);
+					player = { id: row.id, phone: row.phone };
+				}
+				const sessionToken = beginSession(player, credentials);
+				res.setHeader(
+					"Set-Cookie",
+					cookie(sessionToken, secure, sessionLifetime / 1000),
+				);
+				return send(res, 200, { user: player });
+			}
+			if (method === "POST" && path === "/api/auth/logout") {
+				await jsonBody(req);
+				if (token)
+					db.prepare(
+						"DELETE FROM player_sessions WHERE token_hash=?",
+					).run(hash(token));
+				res.setHeader("Set-Cookie", cookie("", secure, 0));
+				return send(res, 200, { user: null });
+			}
+			if (method === "GET" && path === "/api/wallet") {
+				const user = sessionUser();
+				if (!user) throw problem(401, "Log in to access your account.");
+				const entries = getHistory(db, user.id, { limit: 50 }).map(
+					(e) => ({
+						...e,
+						amount: e.amountMinor,
+						balance: e.balanceMinor,
+					}),
+				);
+				return send(res, 200, {
+					balance: entries[0]?.balanceMinor ?? 0,
+					entries,
+					mode: "test",
+				});
+			}
+			if (
+				method === "POST" &&
+				[
+					"/api/wallet/deposit",
+					"/api/wallet/withdraw",
+					"/api/bets",
+				].includes(path)
+			) {
+				const data = await jsonBody(req);
+				// Resolve the active session after the complete body has arrived.
+				const user = sessionUser();
+				if (!user) throw problem(401, "Log in to access your account.");
+				const requestId = req.headers["idempotency-key"];
+				if (
+					typeof requestId !== "string" ||
+					!/^[\w-]{8,80}$/.test(requestId)
+				)
+					throw problem(
+						400,
+						"A valid request reference is required.",
+					);
+				if (path === "/api/bets") {
+					const round = playKeno(db, user.id, {
+						gameId: data.gameId,
+						numbers: data.numbers,
+						stakeMinor: data.stakeMinor,
+						requestId,
+					});
+					return send(res, 200, {
+						...round,
+						hits: round.hits.length,
+						matched: round.hits,
+					});
+				}
+				const operation = path.endsWith("/deposit") ? topUp : withdraw;
+				return send(
+					res,
+					200,
+					operation(db, user.id, {
+						amountMinor: data.amount,
+						requestId,
+					}),
+				);
+			}
+			throw problem(404, "This endpoint does not exist.");
+		} catch (e) {
+			const status = Number(e.status) || 500;
+			if (status === 500) console.error("eat.bet API error:", e.message);
+			if (!res.headersSent)
+				send(res, status, {
+					error:
+						status === 500
+							? "The request could not be completed."
+							: e.message,
+					code: status === 500 ? undefined : e.code,
+				});
+		}
+	};
+}
