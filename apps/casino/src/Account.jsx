@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { normalizePhone, phoneEntryError } from "../shared/phone.mjs";
 import { api } from "./api.js";
 import "./account.css";
 
@@ -15,6 +16,9 @@ function credits(minorUnits) {
 
 function AuthForm({ view, setView, onSession, onClose, titleId }) {
 	const registering = view === "register";
+	const [phoneInput, setPhoneInput] = useState("");
+	const showCountryCode = !phoneInput.trimStart().startsWith("+");
+	const prefixId = useId();
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const sending = useRef(false);
@@ -24,14 +28,9 @@ function AuthForm({ view, setView, onSession, onClose, titleId }) {
 		if (sending.current) return;
 		const fields = new FormData(event.currentTarget);
 		const password = fields.get("password");
-		const phone = fields
-			.get("phone")
-			.trim()
-			.replace(/[\s().-]/g, "");
-		if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
-			setError(
-				"Enter an international phone number with its country code.",
-			);
+		const phone = normalizePhone(fields.get("phone"));
+		if (!phone) {
+			setError(phoneEntryError);
 			return;
 		}
 		if (registering && password !== fields.get("confirmation")) {
@@ -76,14 +75,22 @@ function AuthForm({ view, setView, onSession, onClose, titleId }) {
 				<form onSubmit={submit} className="eb-account-form">
 					<label>
 						Phone number
-						<input
-							type="tel"
-							name="phone"
-							autoComplete="tel"
-							placeholder="+251 912 345 678"
-							maxLength={28}
-							required
-						/>
+						<span className="eb-phone-field">
+							{showCountryCode && (
+								<span className="eb-phone-prefix" id={prefixId} aria-hidden="true">+251</span>
+							)}
+							<input
+								type="tel"
+								name="phone"
+								autoComplete="tel-national"
+								aria-describedby={showCountryCode ? prefixId : undefined}
+								placeholder="912 345 678"
+								value={phoneInput}
+								onChange={(event) => setPhoneInput(event.target.value)}
+								maxLength={32}
+								required
+							/>
+						</span>
 					</label>
 					<label>
 						Password

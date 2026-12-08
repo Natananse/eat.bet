@@ -63,6 +63,7 @@ test("published demo maps only expose catalog IDs, HTTPS URLs and the matching l
 	for (const name of [
 		"provider-embeds",
 		"provider-igaming-embeds",
+		"provider-slotranker",
 		"provider-links",
 		"provider-extra",
 	]) {
@@ -81,6 +82,12 @@ test("published demo maps only expose catalog IDs, HTTPS URLs and the matching l
 				);
 			} else if (name === "provider-igaming-embeds") {
 				assert.equal(url.origin, "https://demo.i-gaming.tools");
+			} else if (name === "provider-slotranker") {
+				assert.equal(url.origin, "https://slotranker.com");
+				assert.match(
+					url.pathname,
+					/^\/embed\/demo\/[a-z0-9-]+\/[a-z0-9-]+$/,
+				);
 			}
 		}
 	}

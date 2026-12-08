@@ -2,11 +2,13 @@ import officialLinks from "./provider-links.json";
 import moreOfficialLinks from "./provider-extra.json";
 import exactplayEmbeds from "./provider-embeds.json";
 import igamingEmbeds from "./provider-igaming-embeds.json";
+import slotRankerEmbeds from "./provider-slotranker.json";
 
 const linksByGame = { ...officialLinks, ...moreOfficialLinks };
 const embedOrigins = new Set([
 	"https://gameserver.exactplay.com",
 	"https://demo.i-gaming.tools",
+	"https://slotranker.com",
 ]);
 
 function allowedEmbed(entry) {
@@ -20,7 +22,9 @@ function allowedEmbed(entry) {
 }
 
 export function getProviderOffers(game) {
-	const published = allowedEmbed(igamingEmbeds[game.id]);
+	const published =
+		allowedEmbed(igamingEmbeds[game.id]) ||
+		allowedEmbed(slotRankerEmbeds[game.id]);
 	// This integration currently redirects every Playson title to an unresolvable host.
 	// The separately verified distributor or studio link stays available.
 	const exactplayEntry = exactplayEmbeds[game.id];

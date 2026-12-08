@@ -25,8 +25,10 @@
   },
   "019b94b8-8667-756b-a72a-c605573cee59": {
     "url": "https://inout.games/game/fish-road-v1",
-    "kind": "showcase",
-    "studio": "InOut Games"
+    "kind": "demo",
+    "studio": "InOut Games",
+    "label": "Open Fish Road on InOut Games",
+    "instructions": "Select Demo Play next to Fish Road at the top of the studio page. The demo opens in a new tab."
   },
   "019ba443-d72e-76b0-bdd3-d5825d06b2ef": {
     "url": "https://www.spribe.co/games/aviator",
@@ -94,8 +96,10 @@
   },
   "019b8888-d1c9-738c-b03e-ccb5cc7882ce": {
     "url": "https://inout.games/game/chicken-road-zombies",
-    "kind": "showcase",
-    "studio": "InOut Games"
+    "kind": "demo",
+    "studio": "InOut Games",
+    "label": "Open Chicken vs Zombies on InOut Games",
+    "instructions": "Select Demo Play beside Chicken vs Zombies at the top of the studio page. The demo opens in a new tab."
   },
   "019b8888-d1cc-738c-b03e-ccb5cc7882d1": {
     "url": "https://inout.games/game/chicken-road-race",

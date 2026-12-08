@@ -10,6 +10,7 @@ import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { normalizePhone, phoneEntryError } from "../shared/phone.mjs";
 import {
 	initLedger,
 	getHistory,
@@ -27,15 +28,6 @@ const dummySalt = randomBytes(16).toString("hex");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const problem = (status, message) =>
 	Object.assign(new Error(message), { status });
-
-function normalizedPhone(input) {
-	if (typeof input !== "string" || input.length > 32)
-		throw problem(400, "Enter a phone number with its country code.");
-	const phone = input.replace(/[\s()-]/g, "");
-	if (!/^\+[1-9]\d{6,14}$/.test(phone))
-		throw problem(400, "Include a country code, for example +251.");
-	return phone;
-}
 
 async function jsonBody(req) {
 	if (req.headers["content-type"]?.split(";")[0] !== "application/json")
@@ -195,7 +187,8 @@ export function createApi(db) {
 			) {
 				throttle(req.socket.remoteAddress || "local");
 				const data = await jsonBody(req);
-				const phone = normalizedPhone(data.phone);
+				const phone = normalizePhone(data.phone);
+				if (!phone) throw problem(400, phoneEntryError);
 				const password = data.password;
 				if (
 					typeof password !== "string" ||

@@ -14,6 +14,10 @@ export default function CatalogCard({ game, saved, onSave, onSelect }) {
 	const { embed, offer } = getProviderOffers(game);
 	const studioDemo = embed || offer?.kind === "demo";
 	const available = studioDemo || game.kenoId;
+	const sourceLabel =
+		game.name +
+		" on PlayCassa" +
+		(game.sourceRequiresAccount ? " · sign-in required" : "");
 	let action = "Game details";
 	if (studioDemo) action = "Play free demo";
 	else if (game.kenoId) action = "Play eat.bet Keno";
@@ -71,8 +75,8 @@ export default function CatalogCard({ game, saved, onSave, onSelect }) {
 					href={game.sourceUrl}
 					target="_blank"
 					rel="noopener noreferrer"
-					aria-label={game.name + " on PlayCassa"}
-					title="View original listing on PlayCassa"
+					aria-label={sourceLabel}
+					title={sourceLabel}
 				>
 					<ExternalLink size={13} aria-hidden="true" />
 				</a>

@@ -45,9 +45,11 @@
     "studio": "Endorphina"
   },
   "ce_b8337a51-6685-4e25-9ddb-866db43b004c": {
-    "url": "https://endorphina.com/games/joker-miner",
-    "kind": "showcase",
-    "studio": "Endorphina"
+    "url": "https://slotranker.com/endorphina/joker-miner",
+    "kind": "demo",
+    "studio": "Endorphina",
+    "label": "Open free demo on SlotRanker",
+    "instructions": "Open Play free demo, then select the game introduction to enter the reels."
   },
   "ce_4de7a352-52b5-4628-8cc2-8e5430401641": {
     "url": "https://endorphina.com/games/crown-coins",
@@ -556,15 +558,17 @@
   },
   "ce_068fae83-6bfb-4f1e-bd94-90b315ab29b3": {
     "url": "https://www.fazicompany.com/game/aqua-flame",
-    "kind": "showcase",
+    "kind": "demo",
     "studio": "Fazi",
-    "instructions": "The publisher lists this game. Its demo did not load during our check."
+    "instructions": "Select Play Demo on the Fazi game page. When the game loads, choose Play Aqua or Play Flame.",
+    "label": "Open Aqua Flame on Fazi"
   },
   "ce_11c793e3-dc64-401e-85e0-47a3ca80fe7f": {
     "url": "https://www.fazicompany.com/game/santas-presents",
-    "kind": "showcase",
+    "kind": "demo",
     "studio": "Fazi",
-    "instructions": "The publisher lists this game. Its demo did not load during our check."
+    "instructions": "Select Play Demo on Fazi, then choose Play Game when the studio finishes loading.",
+    "label": "Open Santa’s Presents on Fazi"
   },
   "ce_79e37e73-d24d-4eb5-bca7-f49842d010f6": {
     "url": "https://www.fazicompany.com/game/coin-splash",
@@ -587,11 +591,11 @@
     "instructions": "Evolution publishes this game and asks visitors to confirm their legal playing age before launching the demo."
   },
   "ce_166f8a51-23a2-471f-8fa2-21bae371e98a": {
-    "kind": "showcase",
+    "url": "https://slotranker.com/endorphina/dazzling-crown",
+    "kind": "demo",
     "studio": "Endorphina",
-    "url": "https://endorphina.com/games/dazzling-crown",
-    "label": "Visit Endorphina",
-    "instructions": "The public game page is available. The demo did not finish loading during our check."
+    "label": "Open free demo on SlotRanker",
+    "instructions": "Open Play free demo, then select the game introduction to enter the reels."
   },
   "019eca60-1427-7520-ab5d-440e117ac75a": {
     "url": "https://www.playngo.com/games/book-of-dead",
@@ -622,10 +626,11 @@
     "instructions": "The card artwork credits Kiron. Its official game page describes the rules and offers operator demo appointments."
   },
   "ce_2158bf52-9529-4f79-8af7-449234be856a": {
-    "kind": "showcase",
+    "url": "https://slotranker.com/endorphina/burning-hell-3000",
+    "kind": "demo",
     "studio": "Endorphina",
-    "url": "https://endorphina.com/games/burning-hell-3000",
-    "instructions": "The studio publishes this title. Its launcher reached the game’s loading screen during testing."
+    "label": "Open free demo on SlotRanker",
+    "instructions": "Open Play free demo, then select the game introduction to enter the reels."
   },
   "ce_605057aa-8bb1-45a6-adc5-2d301c80ebca": {
     "url": "https://www.circus.fyi/casinos/demo/coreffect-interactive/candy-swipe",
@@ -633,5 +638,26 @@
     "studio": "Coreffect Interactive",
     "label": "Open free demo on CircusFYI",
     "instructions": "Select Play free demo, choose a play-money balance and select Play demo to enter Candy Swipe MatchWin."
+  },
+  "01a137c4-c069-767a-bdde-48799169e079": {
+    "url": "https://slotranker.com/pragmatic-play/high-flyer",
+    "kind": "demo",
+    "studio": "Pragmatic Play",
+    "label": "Open free demo on SlotRanker",
+    "instructions": "Select Play free demo to enter the High Flyer demo with a play-money balance."
+  },
+  "01a14a75-1059-70fe-afe8-169a38fb74d0": {
+    "url": "https://inout.games/en/game/chicken-coin",
+    "kind": "demo",
+    "studio": "InOut Games",
+    "label": "Open InOut Games demo",
+    "instructions": "Select Demo Play on the studio page. Once Chicken Coin loads, select Play to open the game."
+  },
+  "ce_25c45d7d-093f-40f4-83cd-8194d42b8d7c": {
+    "url": "https://slotranker.com/endorphina/fortune-chests",
+    "kind": "demo",
+    "studio": "Endorphina",
+    "label": "Open free demo on SlotRanker",
+    "instructions": "Open Play free demo, then select the game introduction to enter the reels."
   }
 }

@@ -64,6 +64,8 @@ export default function ProviderGame({ game, onClose, onLocalPlay }) {
 						<p>
 							{embed.service} supplies this free demo with its own
 							play balance.
+							{embed.service === "SlotRanker" &&
+								" The player asks you to confirm your age."}
 						</p>
 						{showDemo ? (
 							<div className="provider-player">

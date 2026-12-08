@@ -95,6 +95,29 @@ test("signup establishes a scoped session, login checks credentials and logout r
 	assert.notEqual(login.headers.get("set-cookie").split(";")[0], cookie);
 });
 
+test("Ethiopian national and international numbers reach the same account", async (t) => {
+	const { request } = await app(t);
+	const { user } = await register(request, "0912 345 678");
+	assert.equal(user.phone, "+251912345678");
+
+	for (const phone of ["912345678", "+251 912 345 678"]) {
+		const login = await request("/auth/login", { body: credentials(phone) });
+		assert.equal(login.status, 200);
+		assert.deepEqual(login.data.user, user);
+	}
+	const duplicate = await request("/auth/register", { body: credentials("912-345-678") });
+	assert.equal(duplicate.status, 409);
+
+	const second = await register(request, "+251712345678");
+	const localLogin = await request("/auth/login", { body: credentials("0712345678") });
+	assert.deepEqual(localLogin.data.user, second.user);
+
+	for (const phone of ["+251", "09123", "09123456789", "91234abcd"]) {
+		const invalid = await request("/auth/register", { body: credentials(phone) });
+		assert.equal(invalid.status, 400);
+	}
+});
+
 test("wallet writes require a same-origin browser request and an idempotency key", async (t) => {
 	const { request, origin } = await app(t);
 	const { cookie } = await register(request, "+12025550115");
