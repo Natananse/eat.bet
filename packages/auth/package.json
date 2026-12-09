@@ -1,6 +1,6 @@
 {
 	"dependencies": {
-		"@better-auth/passkey": "^1.6.25",
+		"@better-auth/passkey": "^1.7.29",
 		"@repo/config": "workspace:*",
 		"@repo/database": "workspace:*",
 		"@repo/i18n": "workspace:*",
@@ -8,8 +8,8 @@
 		"@repo/mail": "workspace:*",
 		"@repo/payments": "workspace:*",
 		"@repo/utils": "workspace:*",
-		"better-auth": "^1.6.25",
-		"cookie": "^1.1.1"
+		"better-auth": "^1.7.29",
+		"cookie": "^2.0.2"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.6",
