@@ -14,10 +14,10 @@
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.6",
+		"@biomejs/biome": "^2.6.10",
 		"@repo/tsconfig": "workspace:*",
-		"@types/node": "^24.13.3",
-		"tsx": "^4.23.5"
+		"@types/node": "^26.6.11",
+		"tsx": "^4.23.15"
 	},
 	"main": "./index.ts",
 	"exports": {
