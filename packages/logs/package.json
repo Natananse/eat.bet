@@ -4,9 +4,9 @@
 		"consola": "^3.4.2"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.6",
+		"@biomejs/biome": "^2.6.10",
 		"@repo/tsconfig": "workspace:*",
-		"@types/node": "^24.13.3"
+		"@types/node": "^26.6.11"
 	},
 	"main": "./index.ts",
 	"name": "@repo/logs",

@@ -13,10 +13,10 @@
 		"use-intl": "^4.13.4"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.6",
+		"@biomejs/biome": "^2.6.10",
 		"@repo/tsconfig": "workspace:*",
 		"@tailwindcss/line-clamp": "^0.4.4",
-		"@types/node": "^24.13.3",
+		"@types/node": "^26.6.11",
 		"@types/nodemailer": "^7.0.12",
 		"@types/react": "^19.2.18"
 	},
