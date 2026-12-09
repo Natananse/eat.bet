@@ -1,17 +1,17 @@
 {
 	"dependencies": {
 		"@lemonsqueezy/lemonsqueezy.js": "^4.0.0",
-		"@polar-sh/sdk": "^0.34.17",
+		"@polar-sh/sdk": "^1.5.0",
 		"@repo/config": "workspace:*",
 		"@repo/database": "workspace:*",
 		"@repo/logs": "workspace:*",
 		"@repo/utils": "workspace:*",
 		"chargebee-typescript": "^2.53.0",
-		"dodopayments": "^1.53.2",
-		"standardwebhooks": "^1.0.0",
-		"stripe": "^18.5.0",
+		"dodopayments": "^2.63.1",
+		"standardwebhooks": "^1.4.2",
+		"stripe": "^23.2.0",
 		"ufo": "^1.6.4",
-		"zod": "^4.4.3"
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.6",
