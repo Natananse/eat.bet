@@ -1,6 +1,18 @@
 # eat.bet browser QA
 
-## Current arcade and studio catalog
+## Blue Hour · 9 December 2026
+
+**Result: passed.** Compared the chosen 1487 × 1058 concept with a production Chromium capture at the same viewport. The desktop uses the selected split, four stacked original covers, one 5 × 5 preview, one launch button and the shared header wallet. The rendered grid starts at (809, 314) versus approximately (808, 312) in the concept. The illustration and individual gem facets are original. The narrow layout moves the four selectors above the preview. [Concept on the left, implementation on the right](docs/images/blue-hour-comparison.webp) · [Phone lobby, Mines and wallet](docs/images/blue-hour-mobile.webp)
+
+| Checked | Evidence |
+|---|---|
+| Selection and navigation | Keyboard selection updates the preview. All four launch, settle and verify on their local routes at 1440 and 390 px. Saved favourites persist on reload. Desktop and phone public flows made no external game requests or popups. |
+| Wallet and upgrade | A historical Mines session can finish while new starts are disabled. The player receives 1,000 server coins, then reloads and verifies the earlier proof. Wallet keyboard focus stays within its dialog or browser chrome and returns to the wallet trigger after Escape. |
+| Reflow and visual accessibility | Checked the lobby and wallet at 1487, 390 and 320 px, plus all four game pages at 1487 and 390 px. No horizontal overflow. Enlarged mobile favourite targets, moved the Mines preview grid into alignment, corrected the wallet and double-bet accessible names and lightened the center Plinko payout bin. |
+| Automated accessibility | Axe's WCAG 2.0/2.1 A and AA checks reported zero violations in the 14 lobby, game and wallet views. The Ethiopian phone signup form was checked separately. These checks cover the tested states and browser. |
+| Production boundary | The production build with the studio flag explicitly set still has one public client bundle, original artwork, blocked external frames, and a 404 for studio routes. The opted-in Vite demo player was exercised separately with a local fixture for the external frame. |
+
+## Earlier arcade and studio catalog
 
 The production preview on port 4173 displays four playable originals and all 174 public Cassa listings, with 69 mapped studio demos. Chromium at 1440 × 900 and 390 × 844 reached all 174 cards through pagination, confirmed 69 playable and 105 catalog-only results, and completed rounds and checked proofs in the four originals. Browser tests exercise same-tab play, cross-game balance updates, refresh recovery, category filters and sandbox restrictions.
 

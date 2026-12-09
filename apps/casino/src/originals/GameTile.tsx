@@ -1,74 +1,61 @@
-import type { MouseEvent } from "react";
-import { Heart, LockKeyhole, Play } from "lucide-react";
+import { ChevronRight, Heart } from "lucide-react";
 import type { GameDefinition } from "./games";
 
 export function GameTile({
 	game,
+	selected,
 	saved,
 	onSave,
-	onLaunch,
+	onSelect,
 }: {
 	game: GameDefinition;
+	selected: boolean;
 	saved: boolean;
 	onSave: () => void;
-	onLaunch: (e: MouseEvent<HTMLAnchorElement>, game: GameDefinition) => void;
+	onSelect: () => void;
 }) {
-	const available = game.status === "available";
-	const content = (
-		<>
-			<span className="oa-tile-art">
-				<img src={game.thumbnail} alt="" />
-				{!available && (
-					<span className="oa-soon">
-						<LockKeyhole size={11} aria-hidden="true" />
-						Coming soon
-					</span>
-				)}
-			</span>
-			<span className="oa-card-info">
+	return (
+		<div
+			className={
+				"oa-game-row" +
+				(selected ? " is-selected" : "") +
+				(game.status === "coming_soon" ? " is-soon" : "")
+			}
+		>
+			<button
+				type="button"
+				className="oa-game-select"
+				aria-label={
+					"Preview " +
+					game.title +
+					(game.status === "coming_soon" ? ", coming soon" : "")
+				}
+				aria-pressed={selected}
+				aria-controls="oa-preview"
+				onClick={onSelect}
+			>
+				<img src={game.thumbnail} alt="" width="120" height="120" />
 				<span>
-					<strong>{game.title}</strong>
-					<small>{game.provider}</small>
-				</span>
-				<span className="oa-tile-action" aria-hidden="true">
-					{available ? (
-						<Play size={16} fill="currentColor" />
-					) : (
-						<LockKeyhole size={15} />
+					{game.title}
+					{game.status === "coming_soon" && (
+						<small>Coming soon</small>
 					)}
 				</span>
-			</span>
-		</>
-	);
-	return (
-		<article className={"oa-card" + (available ? "" : " is-soon")}>
-			{available ? (
-				<a
-					href={game.route}
-					aria-label={"Play " + game.title}
-					onClick={(e) => onLaunch(e, game)}
-				>
-					{content}
-				</a>
-			) : (
-				<button
-					type="button"
-					aria-label={game.title + " — Coming soon"}
-					disabled
-				>
-					{content}
-				</button>
-			)}
+				<ChevronRight aria-hidden="true" />
+			</button>
 			<button
-				className={"oa-save" + (saved ? " is-saved" : "")}
-				aria-label={
-					(saved ? "Remove " : "Save ") + game.title + " favourite"
-				}
+				type="button"
+				className="oa-save"
+				aria-label={`${saved ? "Remove" : "Save"} ${game.title} favourite`}
 				aria-pressed={saved}
 				onClick={onSave}
 			>
-				<Heart size={15} fill={saved ? "currentColor" : "none"} />
+				<Heart
+					size={17}
+					fill={saved ? "currentColor" : "none"}
+					aria-hidden="true"
+				/>
 			</button>
-		</article>
+		</div>
 	);
 }

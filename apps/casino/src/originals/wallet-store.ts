@@ -1,335 +1,486 @@
 import { api } from "../api.js";
 import {
-	minesPayout,
-	type MinesRound,
-	type MinesCommitment,
-} from "./fairness.ts";
-import {
-	maxArcadePayout,
+	verifyArcadeRound,
 	type ArcadeCommitment,
 	type ArcadeGame,
 	type ArcadeRound,
-	type ArcadeSettings,
 } from "../../shared/arcade-math.mjs";
+import { verifyMinesRound, type MinesRound } from "./fairness.ts";
+import * as legacy from "./legacy-wallet-store.ts";
+import type {
+	MinesHistoryRound,
+	GameHistoryRound,
+	GameWalletSnapshot,
+} from "./legacy-wallet-store.ts";
 
-export interface MinesStart {
-	kind: "start";
-	requestId: string;
-	commitmentId: string;
-	clientSeed: string;
-	mineCount: number;
-	stakeMinor: number;
-}
-export type MinesMove =
-	| { kind: "reveal"; requestId: string; roundId: string; tile: number }
-	| { kind: "cashout"; requestId: string; roundId: string };
-export type MinesIntent = MinesStart | MinesMove;
-export type MinesHistoryRound = MinesRound & {
-	commitment: MinesCommitment;
-	finishedAt: string;
+export type { MinesHistoryRound, GameHistoryRound, GameWalletSnapshot };
+export type Game = ArcadeGame | "mines";
+export type Round = MinesRound | ArcadeRound;
+export type Action = "start" | "reveal" | "cashout";
+export type Pending = {
+	walletId: string;
+	action: Action;
+	body: Record<string, unknown> & { requestId: string };
+	receipt: ArcadeCommitment;
 };
-export interface GameStart<G extends ArcadeGame = ArcadeGame> {
-	kind: "start";
-	requestId: string;
-	game: G;
-	commitmentId: string;
-	clientSeed: string;
-	stakeMinor: number;
-	settings: ArcadeSettings<G>;
-}
-export type GameCashout = {
-	kind: "cashout";
-	requestId: string;
-	roundId: string;
+export type WalletSnapshot = legacy.WalletSnapshot & {
+	archivedRounds: number;
+	crash: GameWalletSnapshot<"crash"> & { archivedRounds: number };
+	dice: GameWalletSnapshot<"dice"> & { archivedRounds: number };
+	plinko: GameWalletSnapshot<"plinko"> & { archivedRounds: number };
+	walletStatus: "loading" | "ready" | "error";
+	walletError: string | null;
+	walletVersion: 1 | 2;
 };
-export type GameIntent<G extends ArcadeGame = ArcadeGame> =
-	GameStart<G> | GameCashout;
-export type GameHistoryRound<G extends ArcadeGame> = ArcadeRound<G> & {
-	commitment: ArcadeCommitment;
-	finishedAt: string;
-};
-interface StoredGame<G extends ArcadeGame> {
+type Block<R, H> = {
 	commitment: ArcadeCommitment | null;
-	activeRound: ArcadeRound<G> | null;
-	history: GameHistoryRound<G>[];
-	pending: GameIntent<G> | null;
-	receivedAt: number;
-}
-export interface StoredWallet {
+	activeRound: R | null;
+	history: H[];
+};
+type WalletResponse = {
+	walletId: string;
 	balanceMinor: number;
-	commitment: MinesCommitment | null;
-	activeRound: MinesRound | null;
-	history: MinesHistoryRound[];
-	pending: MinesIntent | null;
-	transactions: { id: string; delta: number }[];
-	games: { [G in ArcadeGame]: StoredGame<G> };
-}
-export type GameWalletSnapshot<G extends ArcadeGame> = Omit<
-	StoredGame<G>,
-	"pending"
-> & { pending: "start" | "cashout" | null };
-export interface WalletSnapshot {
-	balance: number;
-	commitment: MinesCommitment | null;
-	activeRound: MinesRound | null;
-	history: MinesHistoryRound[];
-	pending: MinesIntent["kind"] | null;
-	crash: GameWalletSnapshot<"crash">;
-	dice: GameWalletSnapshot<"dice">;
-	plinko: GameWalletSnapshot<"plinko">;
-	canReset: boolean;
-}
-
-const key = "eatbet.originals.wallet.v1";
+	revision: number;
+	serverNow: number;
+	unit: "play-coins";
+	games: { mines: Block<MinesRound, MinesHistoryRound> } & {
+		[G in ArcadeGame]: Block<ArcadeRound<G>, GameHistoryRound<G>>;
+	};
+};
+export const games = ["mines", "crash", "dice", "plinko"] as const;
+export const base = "/v2/originals/";
+const prefix = "eatbet.originals.server.v2.";
 const listeners = new Set<() => void>();
-const emptyGame = <G extends ArcadeGame>(): StoredGame<G> => ({
+const noGame = {
+	archivedRounds: 0,
 	commitment: null,
 	activeRound: null,
 	history: [],
 	pending: null,
 	receivedAt: 0,
-});
-const emptyGames = (): StoredWallet["games"] => ({
-	crash: emptyGame(),
-	dice: emptyGame(),
-	plinko: emptyGame(),
-});
-const initial = (): StoredWallet => ({
-	balanceMinor: 100_000,
-	activeRound: null,
-	commitment: null,
-	history: [],
-	pending: null,
-	transactions: [],
-	games: emptyGames(),
-});
+};
+let snapshot: WalletSnapshot = {
+	walletStatus: "loading",
+	walletError: null,
+	walletVersion: 2,
+	balance: 0,
+	canReset: false,
+	...noGame,
+	crash: noGame,
+	dice: noGame,
+	plinko: noGame,
+};
+let remote: WalletResponse | null = null;
+let receivedAt = 0;
+let sequence = 0;
+let acceptedSequence = 0;
+export const walletId = () => remote?.walletId ?? "";
+let loading: Promise<void> | null = null;
+let watching = false;
 
-export function gameState<G extends ArcadeGame>(
-	state: StoredWallet,
-	game: G,
-): StoredGame<G> {
-	return state.games[game] as StoredGame<G>;
+export const getSnapshot = () => snapshot;
+export const getBalance = () => snapshot.balance;
+export const withGameLock = <T>(game: string, work: () => Promise<T>) =>
+	legacy.withLock("v2:" + game, work);
+
+function storageKey(key: string, owner: string) {
+	return prefix + owner + "." + key;
+}
+export function readSaved<T>(key: string, owner = walletId()): T | null {
+	const value = window.localStorage.getItem(storageKey(key, owner));
+	return value === null ? null : JSON.parse(value);
+}
+export function writeSaved(key: string, value: unknown, owner = walletId()) {
+	window.localStorage.setItem(storageKey(key, owner), JSON.stringify(value));
+}
+export const pendingFor = (game: Game) => readSaved<Pending>("intent." + game);
+export const notifyOtherTabs = () =>
+	window.localStorage.setItem(prefix + "changed", crypto.randomUUID());
+
+function uniqueHistory<H extends { roundId: string }>(
+	current: H[],
+	archived: H[],
+): H[] {
+	const ids = new Set(current.map((entry) => entry.roundId));
+	return [
+		...current,
+		...archived
+			.slice(0, 10)
+			.filter((entry) => !ids.has(entry.roundId))
+			.map((entry) => ({ ...entry, archived: true as const })),
+	];
 }
 
-function canReset(state: StoredWallet): boolean {
+function emit(view: WalletSnapshot) {
+	snapshot = view;
+	for (const listener of listeners) listener();
+}
+function migrated() {
 	return (
-		!state.activeRound &&
-		!state.pending &&
-		Object.values(state.games).every((g) => !g.activeRound && !g.pending)
+		remote !== null ||
+		window.localStorage.getItem(prefix + "migrated") === "1"
 	);
+}
+function legacySnapshot(): legacy.WalletSnapshot {
+	try {
+		return legacy.getSnapshot();
+	} catch (cause) {
+		// Once the server is in charge, an unreadable browser archive must not disable its wallet.
+		if (!migrated()) {
+			const raw = window.localStorage.getItem(
+				"eatbet.originals.wallet.v1",
+			);
+			let old;
+			try {
+				old = JSON.parse(raw ?? "null");
+			} catch {
+				/* No recoverable round identifiers. */
+			}
+			if (
+				old &&
+				[old, ...Object.values(old.games ?? {})].some(
+					(block) => block?.activeRound || block?.pending,
+				)
+			)
+				throw cause;
+		}
+		return {
+			...noGame,
+			balance: 0,
+			canReset: true,
+			crash: noGame,
+			dice: noGame,
+			plinko: noGame,
+		};
+	}
+}
+export function hasLegacyWork() {
+	return !migrated() && !legacySnapshot().canReset;
+}
+export function useLegacyView() {
+	const old = legacySnapshot();
+	emit({
+		...old,
+		archivedRounds: 0,
+		crash: { ...old.crash, archivedRounds: 0 },
+		dice: { ...old.dice, archivedRounds: 0 },
+		plinko: { ...old.plinko, archivedRounds: 0 },
+		walletStatus: "ready",
+		walletError: null,
+		walletVersion: 1,
+		canReset: false,
+	});
 }
 
 function gameView<G extends ArcadeGame>(
-	block: StoredGame<G>,
-): GameWalletSnapshot<G> {
-	return { ...block, pending: block.pending?.kind ?? null };
-}
-
-function view(state: StoredWallet): WalletSnapshot {
-	return {
-		balance: state.balanceMinor / 100,
-		commitment: state.commitment,
-		activeRound: state.activeRound,
-		history: state.history,
-		pending: state.pending?.kind ?? null,
-		crash: gameView(state.games.crash),
-		dice: gameView(state.games.dice),
-		plinko: gameView(state.games.plinko),
-		canReset: canReset(state),
-	};
-}
-
-function parse(raw: string | null): StoredWallet {
-	if (raw === null) return initial();
-	const state: StoredWallet = JSON.parse(raw);
-	if (
-		!Number.isSafeInteger(state.balanceMinor) ||
-		state.balanceMinor < 0 ||
-		!Array.isArray(state.history) ||
-		!Array.isArray(state.transactions)
-	)
-		throw new Error("The saved demo wallet could not be read.");
-	// Wallets from the Mines-only release have all their original fields at the root.
-	state.games ??= emptyGames();
-	return state;
-}
-
-let previousRaw: string | null = null;
-let snapshot = view(initial());
-export function getSnapshot(): WalletSnapshot {
-	if (typeof window === "undefined") return snapshot;
-	const raw = window.localStorage.getItem(key);
-	if (raw !== previousRaw) {
-		snapshot = view(parse(raw));
-		previousRaw = raw;
-	}
-	return snapshot;
-}
-export function subscribe(listener: () => void): () => void {
-	listeners.add(listener);
-	function changed(event: StorageEvent) {
-		if (event.key === key || event.key === null) listener();
-	}
-	const browser = window;
-	browser.addEventListener("storage", changed);
-	return () => {
-		listeners.delete(listener);
-		browser.removeEventListener("storage", changed);
-	};
-}
-export function read(): StoredWallet {
-	return parse(window.localStorage.getItem(key));
-}
-export function save(state: StoredWallet): void {
-	const raw = JSON.stringify(state);
-	window.localStorage.setItem(key, raw);
-	previousRaw = raw;
-	snapshot = view(state);
-	for (const listener of listeners) listener();
-}
-
-// Separate round-request locks keep a slow request for another game from delaying Crash cashout.
-const queues = new Map<string, Promise<unknown>>();
-export async function withLock<T>(
-	scope: string,
-	work: () => Promise<T> | T,
-): Promise<T> {
-	const name = scope ? key + ":" + scope : key;
-	if (globalThis.navigator?.locks)
-		return await navigator.locks.request(name, async () => work());
-	const result = (queues.get(name) ?? Promise.resolve()).then(work, work);
-	queues.set(
-		name,
-		result.catch(() => undefined),
+	game: G,
+	data: WalletResponse,
+	old: legacy.WalletSnapshot,
+): GameWalletSnapshot<G> & { archivedRounds: number } {
+	const block = data.games[game] as Block<
+		ArcadeRound<G>,
+		GameHistoryRound<G>
+	>;
+	const pending = pendingFor(game);
+	const history = uniqueHistory(
+		block.history,
+		old[game].history as GameHistoryRound<G>[],
 	);
-	return result;
-}
-export function editWallet<T>(change: (state: StoredWallet) => T): Promise<T> {
-	return withLock("", () => change(read()));
+	return {
+		...block,
+		history,
+		archivedRounds: history.length - block.history.length,
+		pending:
+			pending?.action === "start"
+				? "start"
+				: pending?.action === "cashout"
+					? "cashout"
+					: null,
+		receivedAt,
+	};
 }
 
-export const getBalance = (): number => getSnapshot().balance;
-export function applyDelta(balance: number, delta: number): number {
-	const next = balance + delta;
-	if (!Number.isSafeInteger(next))
-		throw new Error("This amount exceeds the demo wallet limit.");
-	if (next < 0) throw new Error("Insufficient demo coins.");
-	return next;
+export function publish() {
+	if (hasLegacyWork()) return useLegacyView();
+	if (!remote) return;
+	const old = legacySnapshot();
+	const { games: blocks } = remote;
+	const pending = pendingFor("mines");
+	const history = uniqueHistory(blocks.mines.history, old.history);
+	emit({
+		walletStatus: "ready",
+		walletError: null,
+		walletVersion: 2,
+		balance: remote.balanceMinor / 100,
+		...blocks.mines,
+		history,
+		archivedRounds: history.length - blocks.mines.history.length,
+		pending: pending?.action ?? null,
+		crash: gameView("crash", remote, old),
+		dice: gameView("dice", remote, old),
+		plinko: gameView("plinko", remote, old),
+		canReset: games.every(
+			(game) => !blocks[game].activeRound && !pendingFor(game),
+		),
+	});
 }
 
-// A paid round must be able to settle even if every other outstanding round also wins.
-export function ensurePayoutFits(state: StoredWallet): void {
-	let maximum = state.balanceMinor;
-	const mines =
-		state.activeRound ||
-		(state.pending?.kind === "start" ? state.pending : null);
-	if (mines)
-		maximum = applyDelta(
-			maximum,
-			minesPayout(
-				mines.stakeMinor,
-				mines.mineCount,
-				25 - mines.mineCount,
-			),
-		);
-	for (const block of Object.values(state.games)) {
-		const wager =
-			block.activeRound ||
-			(block.pending?.kind === "start" ? block.pending : null);
-		if (wager)
-			maximum = applyDelta(
-				maximum,
-				maxArcadePayout(wager.game, wager.settings, wager.stakeMinor),
+export function checkReceipt(receipt: ArcadeCommitment) {
+	if (
+		!receipt?.commitmentId ||
+		!/^[a-f0-9]{64}$/.test(receipt.serverSeedHash) ||
+		!Number.isSafeInteger(receipt.nonce) ||
+		receipt.nonce < 0
+	)
+		throw new Error("The server returned an invalid seed commitment.");
+}
+function sameReceipt(first: ArcadeCommitment, second: ArcadeCommitment) {
+	return (
+		first.commitmentId === second.commitmentId &&
+		first.serverSeedHash === second.serverSeedHash &&
+		first.nonce === second.nonce
+	);
+}
+// Retain what the browser saw before the bet, separately from the server's settlement receipt.
+export function rememberReceipt(game: Game, receipt: ArcadeCommitment) {
+	checkReceipt(receipt);
+	const key = "receipts." + game;
+	const receipts = readSaved<ArcadeCommitment[]>(key) ?? [];
+	const original = receipts.find(
+		(entry) => entry.commitmentId === receipt.commitmentId,
+	);
+	if (original) {
+		if (!sameReceipt(original, receipt))
+			throw new Error(
+				"The seed commitment changed after it was displayed.",
 			);
+	} else {
+		writeSaved(key, [receipt, ...receipts].slice(0, 16));
 	}
 }
 
-export function validateClientSeed(seed: string): void {
+const verified = new Map<string, string>();
+export async function checkRound(
+	game: Game,
+	round: Round,
+	receipt: ArcadeCommitment,
+	owner = walletId(),
+) {
+	checkReceipt(receipt);
 	if (
-		typeof seed !== "string" ||
-		!seed.trim() ||
-		seed.length > 128 ||
-		/[\x00-\x1f\x7f]/.test(seed)
+		!round?.roundId ||
+		!sameReceipt(round, receipt) ||
+		(game === "mines"
+			? !("mineCount" in round)
+			: !("game" in round) || round.game !== game)
 	)
 		throw new Error(
-			"Enter a client seed of 1 to 128 characters without control characters.",
+			"The returned round does not match its commitment and game.",
 		);
-}
-function transact(coins: number, id: string, credit: boolean): Promise<number> {
-	return editWallet((state) => {
-		if (typeof id !== "string" || !id.trim())
-			throw new Error("A transaction ID is required.");
-		const amount = Math.round(coins * 100);
+	const saved = readSaved<ArcadeCommitment[]>(
+		"receipts." + game,
+		owner,
+	)?.find((entry) => entry.commitmentId === receipt.commitmentId);
+	if (saved && !sameReceipt(saved, receipt))
+		throw new Error(
+			"The finished round differs from its pre-bet commitment.",
+		);
+	if (round.status === "active") {
 		if (
-			!Number.isSafeInteger(amount) ||
-			amount <= 0 ||
-			amount / 100 !== coins
+			round.serverSeed !== undefined ||
+			("mines" in round && round.mines !== undefined) ||
+			("result" in round && round.result !== undefined) ||
+			(game !== "mines" && game !== "crash")
 		)
-			throw new Error(
-				"Enter a positive amount with at most two decimal places.",
-			);
-		const delta = credit ? amount : -amount;
-		const existing = state.transactions.find((tx) => tx.id === id);
-		if (existing) {
-			if (existing.delta !== delta)
-				throw new Error(
-					"This transaction ID was used for another amount.",
-				);
-			return state.balanceMinor / 100;
-		}
-		state.balanceMinor = applyDelta(state.balanceMinor, delta);
-		if (credit) ensurePayoutFits(state);
-		state.transactions.push({ id, delta });
-		save(state);
-		return state.balanceMinor / 100;
-	});
-}
-export const placeBet = (
-	coins: number,
-	transactionId: string,
-): Promise<number> => transact(coins, transactionId, false);
-export const creditWin = (
-	coins: number,
-	transactionId: string,
-): Promise<number> => transact(coins, transactionId, true);
-export function reset(): Promise<number> {
-	return editWallet((state) => {
-		if (!canReset(state))
-			throw new Error(
-				"Finish the current round before resetting your demo coins.",
-			);
-		state.balanceMinor = 100_000;
-		save(state);
-		return state.balanceMinor / 100;
-	});
+			throw new Error("The server returned an invalid live round.");
+		return;
+	}
+	if (
+		"serverNow" in round &&
+		(!Number.isSafeInteger(round.serverNow) ||
+			round.settledAt === undefined ||
+			round.serverNow < round.settledAt)
+	)
+		throw new Error("The server returned an invalid settlement time.");
+	// serverNow changes on every wallet read, even when all settled proof fields are identical.
+	const proof = JSON.stringify([round, receipt], (key, value) =>
+		["serverNow", "walletRevision", "balanceMinor"].includes(key)
+			? undefined
+			: value,
+	);
+	if (verified.get(round.roundId) === proof) return;
+	const valid =
+		"mineCount" in round
+			? await verifyMinesRound(round, receipt)
+			: await verifyArcadeRound(round, receipt);
+	if (!valid)
+		throw new Error(
+			"The round proof failed verification. Retry to reload the server record.",
+		);
+	if (verified.size >= 96) verified.clear();
+	verified.set(round.roundId, proof);
 }
 
-export function prepareReceipt(
-	game: ArcadeGame | "mines",
-): Promise<ArcadeCommitment> {
-	return withLock("commit", async () => {
-		const state = read();
-		const current = (game === "mines" ? state : state.games[game])
-			.commitment;
-		if (current) return current;
-		const receipt: ArcadeCommitment = await api(
-			"/originals/" + game + "/commit",
-			{},
+async function acceptWallet(data: WalletResponse, requestOrder: number) {
+	if (
+		!data ||
+		typeof data.walletId !== "string" ||
+		!data.walletId ||
+		data.unit !== "play-coins" ||
+		!Number.isSafeInteger(data.balanceMinor) ||
+		data.balanceMinor < 0 ||
+		!Number.isSafeInteger(data.revision) ||
+		data.revision < 0 ||
+		!Number.isSafeInteger(data.serverNow)
+	)
+		throw new Error("The server returned an invalid play wallet.");
+	function stale() {
+		if (remote && remote.walletId !== data.walletId)
+			return requestOrder < acceptedSequence;
+		return (
+			remote !== null &&
+			(data.revision < remote.revision ||
+				(data.revision === remote.revision &&
+					data.serverNow < remote.serverNow))
 		);
+	}
+	if (stale()) return;
+	for (const game of games) {
+		const block = data.games?.[game];
 		if (
-			typeof receipt?.commitmentId !== "string" ||
-			!receipt.commitmentId ||
-			!/^[0-9a-f]{64}$/.test(receipt.serverSeedHash) ||
-			!Number.isSafeInteger(receipt.nonce) ||
-			receipt.nonce < 0
+			!block ||
+			!Array.isArray(block.history) ||
+			(block.activeRound && !block.commitment)
 		)
-			throw new Error("The server returned an invalid commitment.");
-		return editWallet((latest) => {
-			const block = game === "mines" ? latest : latest.games[game];
-			if (block.commitment) return block.commitment;
-			block.commitment = receipt;
-			save(latest);
-			return receipt;
+			throw new Error("The play wallet is missing game records.");
+		if (block.commitment) checkReceipt(block.commitment);
+		if (block.activeRound)
+			await checkRound(
+				game,
+				block.activeRound,
+				block.commitment!,
+				data.walletId,
+			);
+		for (const entry of block.history)
+			await checkRound(game, entry, entry.commitment, data.walletId);
+	}
+	if (stale()) return;
+	remote = data;
+	if (window.localStorage.getItem(prefix + "migrated") !== "1")
+		window.localStorage.setItem(prefix + "migrated", "1");
+	acceptedSequence = Math.max(acceptedSequence, requestOrder);
+	receivedAt = Date.now();
+	publish();
+}
+
+export function reloadWallet(): Promise<void> {
+	if (loading) return loading;
+	loading = withGameLock("bootstrap", async () => {
+		// Shared Web Locks serialize the first cookie-setting response across browser tabs.
+		if (hasLegacyWork()) return useLegacyView();
+		await reconcile();
+	})
+		.catch((error) => {
+			emit({
+				...snapshot,
+				walletStatus: "error",
+				walletError:
+					error instanceof Error
+						? error.message
+						: "Could not load the play wallet.",
+				canReset: false,
+			});
+			throw error;
+		})
+		.finally(() => {
+			loading = null;
 		});
+	return loading;
+}
+let invalidated = false;
+let watchingRefresh = false;
+function invalidate() {
+	invalidated = true;
+	if (watchingRefresh) return;
+	watchingRefresh = true;
+	void (async () => {
+		try {
+			while (invalidated) {
+				invalidated = false;
+				// A storage event can arrive after an earlier GET captured an obsolete revision.
+				if (loading) await loading.catch(() => {});
+				await reloadWallet().catch(() => {});
+			}
+		} finally {
+			watchingRefresh = false;
+		}
+	})();
+}
+function watch() {
+	if (watching || typeof window === "undefined") return;
+	watching = true;
+	window.addEventListener("storage", (event) => {
+		if (
+			event.key === prefix + "changed" ||
+			event.key === "eatbet.originals.wallet.v1" ||
+			event.key === null
+		)
+			invalidate();
+		else if (event.key?.startsWith(storageKey("intent.", walletId())))
+			publish();
 	});
+	window.addEventListener("focus", invalidate);
+}
+export function subscribe(listener: () => void) {
+	watch();
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
+export function ensureWallet(): Promise<void> {
+	watch();
+	if (
+		snapshot.walletStatus !== "ready" ||
+		(snapshot.walletVersion === 1 && !hasLegacyWork()) ||
+		(snapshot.walletVersion === 2 && hasLegacyWork())
+	)
+		return reloadWallet();
+	return Promise.resolve();
+}
+
+// An already in-flight GET can predate a command. Always start this GET after its POST resolves.
+export async function reconcile(resetRequestId?: string) {
+	const requestOrder = ++sequence;
+	const response = resetRequestId
+		? await api(base + "wallet/reset", { requestId: resetRequestId })
+		: await api(base + "wallet");
+	await acceptWallet(response, requestOrder);
+}
+export async function acceptPolledCrash(
+	round: ArcadeRound<"crash"> & { walletRevision: number; walletId: string },
+) {
+	const block = remote?.games.crash;
+	if (
+		round.status === "active" &&
+		remote &&
+		block?.activeRound?.roundId === round.roundId &&
+		block.commitment &&
+		remote.walletId === round.walletId &&
+		remote.revision === round.walletRevision
+	) {
+		await checkRound("crash", round, block.commitment);
+		if (
+			remote?.games.crash === block &&
+			block.activeRound &&
+			round.serverNow >= block.activeRound.serverNow
+		) {
+			block.activeRound = round;
+			receivedAt = Date.now();
+			publish();
+		}
+	} else {
+		await reconcile();
+		if (round.status !== "active") notifyOtherTabs();
+	}
 }

@@ -44,17 +44,17 @@ const times = (multiplier: number) =>
 function Gem() {
 	return (
 		<svg viewBox="0 0 48 48" aria-hidden="true" fill="none">
-			<path d="M4 18 13 7h22l9 11-20 24Z" fill="#42e3b6" />
-			<path d="m4 18 9-11 5 11Z" fill="#adffdf" />
-			<path d="m13 7 11 1-6 10Z" fill="#6ef2c6" />
-			<path d="m24 8 11-1-5 11Z" fill="#21bc92" />
-			<path d="m35 7 9 11H30Z" fill="#82f4cc" />
-			<path d="m4 18 14 0 6 24Z" fill="#25aa87" />
-			<path d="m18 18 12 0-6 24Z" fill="#4de8ae" />
-			<path d="m30 18 14 0-20 24Z" fill="#108368" />
+			<path d="M4 18 13 7h22l9 11-20 24Z" fill="var(--accent)" />
+			<path d="m4 18 9-11 5 11Z" fill="var(--accent-light)" />
+			<path d="m13 7 11 1-6 10Z" fill="var(--accent)" />
+			<path d="m24 8 11-1-5 11Z" fill="var(--accent-deep)" />
+			<path d="m35 7 9 11H30Z" fill="var(--accent-light)" />
+			<path d="m4 18 14 0 6 24Z" fill="var(--accent-deep)" />
+			<path d="m18 18 12 0-6 24Z" fill="var(--accent)" />
+			<path d="m30 18 14 0-20 24Z" fill="var(--tile-top)" />
 			<path
 				d="M5 18h37M18 18l6-10 6 10"
-				stroke="#d3ffe6"
+				stroke="var(--text)"
 				opacity=".55"
 				strokeWidth="1.4"
 			/>
@@ -65,18 +65,21 @@ function Gem() {
 function MineMarker() {
 	return (
 		<svg viewBox="0 0 48 48" aria-hidden="true" fill="none">
-			<g stroke="#fa9a81" strokeWidth="4" strokeLinecap="round">
+			<g stroke="var(--danger)" strokeWidth="4" strokeLinecap="round">
 				<path d="M24 5v8m0 22v8M5 24h8m22 0h8M10.5 10.5l5.7 5.7m15.6 15.6 5.7 5.7m0-27-5.7 5.7m-15.6 15.6-5.7 5.7" />
 			</g>
 			<path
 				d="m24 9 11 5 5 10-5 11-11 5-11-5-5-11 5-10Z"
-				fill="#b34f4b"
+				fill="var(--danger-surface)"
 			/>
-			<path d="m24 9 11 5-12 4-10 14-5-8 5-10Z" fill="#ff967a" />
-			<path d="m23 18 12-4 2 10-4 8-9 3-7-5Z" fill="#d86255" />
+			<path d="m24 9 11 5-12 4-10 14-5-8 5-10Z" fill="var(--danger)" />
+			<path
+				d="m23 18 12-4 2 10-4 8-9 3-7-5Z"
+				fill="var(--danger-surface)"
+			/>
 			<path
 				d="m18 18 5-4"
-				stroke="#ffdfbd"
+				stroke="var(--text)"
 				strokeWidth="3"
 				strokeLinecap="round"
 			/>
@@ -254,8 +257,16 @@ function Proof({
 }
 
 export function Mines() {
-	const { balance, activeRound, history, commitment, pending } =
-		useSyncExternalStore(subscribe, getSnapshot);
+	const {
+		balance,
+		activeRound,
+		history,
+		commitment,
+		pending,
+		walletVersion,
+		walletStatus,
+	} = useSyncExternalStore(subscribe, getSnapshot);
+	const canStartNew = walletStatus === "ready" && walletVersion === 2;
 	const [stake, setStake] = useState("10");
 	const [mineCount, setMineCount] = useState(3);
 	const [clientSeed, setClientSeed] = useState(() => {
@@ -285,7 +296,7 @@ export function Mines() {
 	}, []);
 	useEffect(() => {
 		let live = true;
-		if (!activeRound && !commitment && !pending) {
+		if (canStartNew && !activeRound && !commitment && !pending) {
 			setPrepareError("");
 			void prepareCommitment().catch((e) => {
 				if (live)
@@ -297,7 +308,7 @@ export function Mines() {
 		return () => {
 			live = false;
 		};
-	}, [activeRound, commitment, pending]);
+	}, [canStartNew, activeRound, commitment, pending]);
 
 	const shown = activeRound || history[0];
 	const active = Boolean(activeRound);
@@ -367,7 +378,8 @@ export function Mines() {
 		}
 	}
 	function start() {
-		if (!commitment || locked || !validStake || !validSeed) return;
+		if (!canStartNew || !commitment || locked || !validStake || !validSeed)
+			return;
 		if (sound) unlock();
 		void run(async () => {
 			await startRound(
@@ -562,7 +574,7 @@ export function Mines() {
 							<button
 								type="button"
 								disabled={locked || maximumBet < 1}
-								aria-label="Halve bet"
+								aria-label="½ — halve bet"
 								onClick={() =>
 									setStake(
 										String(
@@ -584,7 +596,7 @@ export function Mines() {
 							<button
 								type="button"
 								disabled={locked || maximumBet < 1}
-								aria-label="Double bet"
+								aria-label="2× — double bet"
 								onClick={() =>
 									setStake(
 										String(
@@ -691,7 +703,11 @@ export function Mines() {
 							className="mg-primary"
 							onClick={start}
 							disabled={
-								busy || !commitment || !validStake || !validSeed
+								!canStartNew ||
+								busy ||
+								!commitment ||
+								!validStake ||
+								!validSeed
 							}
 						>
 							{working || pending ? "Starting…" : "Start round"}
@@ -718,7 +734,8 @@ export function Mines() {
 					{(error || prepareError) && (
 						<div className="mg-error" role="alert">
 							{error || prepareError}
-							{(pending || (!commitment && !active)) && (
+							{(pending ||
+								(canStartNew && !commitment && !active)) && (
 								<button
 									type="button"
 									disabled={working}
@@ -766,9 +783,12 @@ export function Mines() {
 							<option value="">
 								{active ? "Current round" : "Next round"}
 							</option>
-							{history.slice(0, 10).map((r) => (
+							{history.map((r) => (
 								<option value={r.roundId} key={r.roundId}>
-									Nonce {r.nonce} ·{" "}
+									Nonce {r.nonce}
+									{r.archived
+										? " · Previous wallet"
+										: ""} ·{" "}
 									{r.status === "lost"
 										? "Mine hit"
 										: "Cashed out"}
@@ -788,7 +808,14 @@ export function Mines() {
 			</details>
 			<section className="mg-history" aria-labelledby="mg-history-title">
 				<h2 id="mg-history-title">
-					<History size={18} /> Recent rounds<span>Last 10</span>
+					<History size={18} />{" "}
+					{history.some((r) => r.archived) ? (
+						"Round history"
+					) : (
+						<>
+							Recent rounds<span>Last 10</span>
+						</>
+					)}
 				</h2>
 				{history.length === 0 ? (
 					<p>Your completed rounds will appear here.</p>
@@ -809,9 +836,14 @@ export function Mines() {
 								</tr>
 							</thead>
 							<tbody>
-								{history.slice(0, 10).map((r) => (
+								{history.map((r) => (
 									<tr key={r.roundId}>
-										<td>#{r.nonce}</td>
+										<td>
+											#{r.nonce}
+											{r.archived && (
+												<small>Previous wallet</small>
+											)}
+										</td>
 										<td>
 											<span
 												className={
@@ -837,7 +869,7 @@ export function Mines() {
 										<td>
 											<button
 												type="button"
-												aria-label={`View fairness proof for nonce ${r.nonce}`}
+												aria-label={`View fairness proof for nonce ${r.nonce}${r.archived ? ", previous wallet" : ""}`}
 												onClick={() =>
 													showProof(r.roundId)
 												}

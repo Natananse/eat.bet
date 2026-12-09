@@ -20,6 +20,24 @@ const precise = new Intl.NumberFormat("en-US", {
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const formatMultiplier = (value: number) => precise.format(value) + "×";
 
+// Canvas drawing commands need resolved colours rather than CSS var() references.
+function chartColours(canvas: HTMLCanvasElement) {
+	const css = getComputedStyle(canvas);
+	const token = (name: string) => css.getPropertyValue("--" + name).trim();
+	return {
+		accent: token("accent"),
+		light: token("accent-light"),
+		deep: token("accent-deep"),
+		surface: token("surface"),
+		line: token("line"),
+		muted: token("muted"),
+		danger: token("danger"),
+		success: token("success"),
+		mono: token("font-mono"),
+	};
+}
+type ChartColours = ReturnType<typeof chartColours>;
+
 function rocket(
 	ctx: CanvasRenderingContext2D,
 	x: number,
@@ -27,6 +45,7 @@ function rocket(
 	angle: number,
 	scale: number,
 	live: boolean,
+	colours: ChartColours,
 ) {
 	ctx.save();
 	ctx.translate(x, y);
@@ -50,7 +69,7 @@ function rocket(
 				[-22, 3],
 				[-12, 4],
 			],
-			"#f45c22",
+			colours.accent,
 		);
 		shape(
 			[
@@ -58,7 +77,7 @@ function rocket(
 				[-32, 0],
 				[-12, 2.5],
 			],
-			"#ffcc6e",
+			colours.light,
 		);
 	}
 	shape(
@@ -68,7 +87,7 @@ function rocket(
 			[-17, -10],
 			[-11, -4],
 		],
-		"#df4f24",
+		colours.deep,
 	);
 	shape(
 		[
@@ -77,7 +96,7 @@ function rocket(
 			[-18, 11],
 			[-10, 3],
 		],
-		"#ff7733",
+		colours.accent,
 	);
 	shape(
 		[
@@ -91,7 +110,7 @@ function rocket(
 			[-9, 6],
 			[-13, 3],
 		],
-		"#e95e28",
+		colours.deep,
 	);
 	shape(
 		[
@@ -102,7 +121,7 @@ function rocket(
 			[4, 1],
 			[-10, 2],
 		],
-		"#ffb35b",
+		colours.accent,
 	);
 	shape(
 		[
@@ -112,7 +131,7 @@ function rocket(
 			[12, 0],
 			[4, 0],
 		],
-		"#49282a",
+		colours.surface,
 	);
 	shape(
 		[
@@ -121,7 +140,7 @@ function rocket(
 			[8, -3],
 			[4, -3],
 		],
-		"#ffdbb1",
+		colours.light,
 	);
 	shape(
 		[
@@ -130,7 +149,7 @@ function rocket(
 			[-9, 5],
 			[-13, 4],
 		],
-		"#67433e",
+		colours.line,
 	);
 	ctx.restore();
 }
@@ -147,6 +166,7 @@ function drawFlight(
 	phase: FlightPhase,
 	elapsedMs: number,
 	multiplier: number,
+	colours: ChartColours,
 ) {
 	const mobile = width < 430;
 	const left = mobile ? 39 : 49;
@@ -161,14 +181,14 @@ function drawFlight(
 	const y = (multiple: number) =>
 		bottom - ((bottom - top) * (multiple - 1)) / maxDelta;
 	ctx.clearRect(0, 0, width, height);
-	ctx.font = "10px ui-monospace, monospace";
+	ctx.font = "10px " + colours.mono;
 	ctx.lineWidth = 1;
-	ctx.fillStyle = "#b99d94";
+	ctx.fillStyle = colours.muted;
 	ctx.textAlign = "right";
 	for (let i = 0; i * valueStep <= maxDelta + 0.0001; i++) {
 		const multiple = 1 + i * valueStep;
 		const rowY = y(multiple);
-		ctx.strokeStyle = i === 0 ? "#654034" : "#593b3475";
+		ctx.strokeStyle = colours.line;
 		ctx.setLineDash(i === 0 ? [] : [2, 5]);
 		ctx.beginPath();
 		ctx.moveTo(left, rowY);
@@ -180,7 +200,7 @@ function drawFlight(
 	for (let i = 0; i * timeStep <= maxTime + 0.0001; i++) {
 		const seconds = i * timeStep,
 			colX = x(seconds);
-		ctx.strokeStyle = i === 0 ? "#654034" : "#593b3475";
+		ctx.strokeStyle = colours.line;
 		ctx.setLineDash(i === 0 ? [] : [2, 5]);
 		ctx.beginPath();
 		ctx.moveTo(colX, top - 6);
@@ -202,19 +222,22 @@ function drawFlight(
 	fill.lineTo(endX, bottom);
 	fill.closePath();
 	const glow = ctx.createLinearGradient(0, top, 0, bottom);
-	glow.addColorStop(0, phase === "cashed" ? "#76efb341" : "#ff8e484d");
-	glow.addColorStop(1, phase === "cashed" ? "#76efb304" : "#ff8e4807");
+	const trace =
+		phase === "cashed"
+			? colours.success
+			: phase === "crashed"
+				? colours.danger
+				: colours.accent;
+	glow.addColorStop(0, trace);
+	glow.addColorStop(1, "transparent");
+	ctx.globalAlpha = 0.22;
 	ctx.fillStyle = glow;
 	ctx.fill(fill);
-	ctx.strokeStyle =
-		phase === "cashed"
-			? "#7de8b7"
-			: phase === "crashed"
-				? "#ff765d"
-				: "#ff9957";
+	ctx.globalAlpha = 1;
+	ctx.strokeStyle = trace;
 	ctx.lineWidth = mobile ? 2.8 : 3.4;
 	ctx.lineCap = "round";
-	ctx.shadowColor = phase === "cashed" ? "#55e5a344" : "#ff792944";
+	ctx.shadowColor = trace;
 	ctx.shadowBlur = 8;
 	ctx.stroke(curve);
 	ctx.shadowBlur = 0;
@@ -226,7 +249,7 @@ function drawFlight(
 	if (phase === "crashed") {
 		ctx.save();
 		ctx.translate(endX, endY);
-		ctx.strokeStyle = "#ff8965";
+		ctx.strokeStyle = colours.danger;
 		ctx.lineWidth = 2.3;
 		for (let i = 0; i < 8; i++) {
 			const a = (i * Math.PI) / 4;
@@ -238,13 +261,13 @@ function drawFlight(
 			);
 			ctx.stroke();
 		}
-		ctx.fillStyle = "#ffd2a0";
+		ctx.fillStyle = colours.light;
 		ctx.beginPath();
 		ctx.arc(0, 0, 4, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.restore();
 	} else if (phase === "ready") {
-		ctx.fillStyle = "#ffab72";
+		ctx.fillStyle = colours.accent;
 		ctx.beginPath();
 		ctx.arc(left, bottom, 3, 0, 2 * Math.PI);
 		ctx.fill();
@@ -256,6 +279,7 @@ function drawFlight(
 			-Math.atan(slope),
 			mobile ? 0.84 : 1.04,
 			phase === "live",
+			colours,
 		);
 	}
 }
@@ -274,6 +298,7 @@ function FlightChart({
 		const surface = canvas.current;
 		if (!surface) return;
 		const context = surface.getContext("2d");
+		const colours = chartColours(surface);
 		const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 		let frame = 0;
 		let w = 0,
@@ -318,7 +343,15 @@ function FlightChart({
 			}
 			if (context && w && h) {
 				context.setTransform(ratio, 0, 0, ratio, 0, 0);
-				drawFlight(context, w, h, flight.phase, elapsed, value);
+				drawFlight(
+					context,
+					w,
+					h,
+					flight.phase,
+					elapsed,
+					value,
+					colours,
+				);
 			}
 			if (animate && age < 900)
 				frame = window.requestAnimationFrame(paint);

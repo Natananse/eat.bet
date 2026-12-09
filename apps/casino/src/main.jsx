@@ -1,3 +1,4 @@
+import "./originals/theme.css";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { Arcade } from "./originals/Arcade.tsx";

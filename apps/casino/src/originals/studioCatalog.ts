@@ -19,7 +19,7 @@ export const studioGames: StudioGame[] = snapshot.games.map((entry) => ({
 	id: entry.id,
 	title: entry.title,
 	provider: entry.provider,
-	thumbnail: "/originals/studio/atlas.webp",
+	thumbnail: "",
 	route: "/games/studio/" + entry.id,
 	status: getDemoPlayers(entry).primary ? "available" : "catalog_only",
 	categoryIds: studioCategories

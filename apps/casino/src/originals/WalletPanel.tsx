@@ -6,7 +6,13 @@ import {
 	type ReactNode,
 } from "react";
 import { Coins, X } from "lucide-react";
-import { getSnapshot, reset, resumeGame, subscribe } from "./wallet";
+import {
+	bootstrapWallet,
+	getSnapshot,
+	reset,
+	resumeGame,
+	subscribe,
+} from "./wallet";
 import { coinFormat } from "./coins";
 
 export function Modal({
@@ -52,16 +58,29 @@ export function Modal({
 	);
 }
 
-export function WalletPanel({ close }: { close: () => void }) {
-	const { balance, canReset } = useSyncExternalStore(subscribe, getSnapshot);
+export function WalletPanel({
+	close,
+	accountName,
+	openAccount,
+	previousTitle,
+	onResume,
+}: {
+	close: () => void;
+	accountName?: string;
+	openAccount: () => void;
+	previousTitle?: string;
+	onResume: () => void;
+}) {
+	const { balance, canReset, walletStatus, walletError, walletVersion } =
+		useSyncExternalStore(subscribe, getSnapshot);
 	const [confirm, setConfirm] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [busy, setBusy] = useState(false);
 	useEffect(() => {
 		const crash = getSnapshot().crash;
-		if (crash.activeRound || crash.pending)
+		if (walletStatus === "ready" && (crash.activeRound || crash.pending))
 			void resumeGame("crash").catch((e) => setNotice(e.message));
-	}, []);
+	}, [walletStatus]);
 	async function resetCoins() {
 		try {
 			setBusy(true);
@@ -80,14 +99,39 @@ export function WalletPanel({ close }: { close: () => void }) {
 	}
 	return (
 		<Modal title="Play wallet" close={close}>
-			<div className="oa-wallet-total">
-				<Coins size={28} /> {coinFormat.format(balance)}{" "}
-				<small>coins</small>
-			</div>
-			<p>
-				Virtual coins are saved in this browser and have no cash value.
-			</p>
-			{!canReset ? (
+			{walletStatus === "ready" ? (
+				<div className="oa-wallet-total">
+					<Coins size={25} /> {coinFormat.format(balance)}{" "}
+					<small>play coins</small>
+				</div>
+			) : walletStatus === "error" ? (
+				<div role="alert">
+					<p>{walletError || "The play wallet could not load."}</p>
+					<button
+						className="oa-secondary"
+						onClick={() => void bootstrapWallet().catch(() => {})}
+					>
+						Retry wallet
+					</button>
+				</div>
+			) : (
+				<p role="status">Loading your play wallet…</p>
+			)}
+			<p>Play coins have no cash value.</p>
+			{walletVersion === 1 && previousTitle && (
+				<div role="status">
+					<p>Finish your previous round to open the server wallet.</p>
+					<button
+						type="button"
+						className="oa-secondary"
+						onClick={onResume}
+					>
+						Resume {previousTitle}
+					</button>
+				</div>
+			)}
+			{walletStatus !== "ready" ||
+			walletVersion === 1 ? null : !canReset ? (
 				<p>
 					Finish or resume your open round before resetting the
 					wallet.
@@ -123,6 +167,16 @@ export function WalletPanel({ close }: { close: () => void }) {
 				</button>
 			)}
 			{notice && <p role="status">{notice}</p>}
+			<div className="oa-wallet-account">
+				<button
+					type="button"
+					className="oa-secondary"
+					onClick={openAccount}
+				>
+					{accountName ? "My account" : "Log in"}
+				</button>
+				{accountName && <span>{accountName}</span>}
+			</div>
 		</Modal>
 	);
 }

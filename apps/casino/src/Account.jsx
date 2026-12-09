@@ -77,16 +77,26 @@ function AuthForm({ view, setView, onSession, onClose, titleId }) {
 						Phone number
 						<span className="eb-phone-field">
 							{showCountryCode && (
-								<span className="eb-phone-prefix" id={prefixId} aria-hidden="true">+251</span>
+								<span
+									className="eb-phone-prefix"
+									id={prefixId}
+									aria-hidden="true"
+								>
+									+251
+								</span>
 							)}
 							<input
 								type="tel"
 								name="phone"
 								autoComplete="tel-national"
-								aria-describedby={showCountryCode ? prefixId : undefined}
+								aria-describedby={
+									showCountryCode ? prefixId : undefined
+								}
 								placeholder="912 345 678"
 								value={phoneInput}
-								onChange={(event) => setPhoneInput(event.target.value)}
+								onChange={(event) =>
+									setPhoneInput(event.target.value)
+								}
 								maxLength={32}
 								required
 							/>
@@ -401,16 +411,8 @@ function Wallet({ user, onSession, onClose, balanceChanged, titleId }) {
 	);
 }
 
-export function Account({
-	view,
-	setView,
-	user,
-	onSession,
-	onClose,
-	balanceChanged,
-}) {
+function AccountDialog({ view, titleId, onClose, children }) {
 	const dialogRef = useRef(null);
-	const titleId = useId();
 	useEffect(() => {
 		const dialog = dialogRef.current;
 		const trigger = document.activeElement;
@@ -450,25 +452,42 @@ export function Account({
 				>
 					<X size={18} aria-hidden="true" />
 				</button>
-				{view === "wallet" ? (
-					<Wallet
-						{...{
-							user,
-							onSession,
-							onClose,
-							balanceChanged,
-							titleId,
-						}}
-					/>
-				) : (
-					<AuthForm
-						key={view}
-						{...{ view, setView, onSession, onClose, titleId }}
-					/>
-				)}
+				{children}
 			</div>
 		</dialog>,
 		document.body,
+	);
+}
+
+export function AuthDialog({ view, setView, onSession, onClose }) {
+	const titleId = useId();
+	return (
+		<AccountDialog {...{ view, titleId, onClose }}>
+			<AuthForm
+				key={view}
+				{...{ view, setView, onSession, onClose, titleId }}
+			/>
+		</AccountDialog>
+	);
+}
+
+export function Account({
+	view,
+	setView,
+	user,
+	onSession,
+	onClose,
+	balanceChanged,
+}) {
+	const titleId = useId();
+	if (view !== "wallet")
+		return <AuthDialog {...{ view, setView, onSession, onClose }} />;
+	return (
+		<AccountDialog {...{ view, titleId, onClose }}>
+			<Wallet
+				{...{ user, onSession, onClose, balanceChanged, titleId }}
+			/>
+		</AccountDialog>
 	);
 }
 

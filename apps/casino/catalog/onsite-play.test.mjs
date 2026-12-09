@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { commitMines, startMines } from "../server/original-mines.mjs";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { deriveMines } from "../shared/mines.mjs";
@@ -15,21 +17,33 @@ import {
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const oldDatabase = process.env.EATBET_DB;
-let directory, server, browser, fixture, origin;
+const oldFlag = process.env.SHOW_STUDIO_DEMOS;
+let directory, server, studioServer, browser, fixture, origin, studioOrigin;
 
 before(async () => {
 	directory = await mkdtemp(join(tmpdir(), "eatbet-originals-qa-"));
 	process.env.EATBET_DB = join(directory, "guest.sqlite");
-	server = await createServer({
+	delete process.env.SHOW_STUDIO_DEMOS;
+	const options = {
 		root,
 		configFile: join(root, "vite.config.mjs"),
 		configLoader: "runner",
 		cacheDir: join(directory, "vite"),
 		logLevel: "error",
 		server: { host: "127.0.0.1", port: 0, hmr: false },
-	});
+	};
+	server = await createServer(options);
 	await server.listen();
 	origin = "http://127.0.0.1:" + server.httpServer.address().port;
+	process.env.SHOW_STUDIO_DEMOS = "true";
+	studioServer = await createServer({
+		...options,
+		cacheDir: join(directory, "studio-vite"),
+	});
+	await studioServer.listen();
+	studioOrigin = "http://127.0.0.1:" + studioServer.httpServer.address().port;
+	if (oldFlag === undefined) delete process.env.SHOW_STUDIO_DEMOS;
+	else process.env.SHOW_STUDIO_DEMOS = oldFlag;
 	fixture = new DatabaseSync(process.env.EATBET_DB, { readOnly: true });
 	browser = await chromium.launch({
 		executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome",
@@ -40,6 +54,7 @@ after(async () => {
 	await browser?.close();
 	fixture?.close();
 	await server?.close();
+	await studioServer?.close();
 	if (oldDatabase === undefined) delete process.env.EATBET_DB;
 	else process.env.EATBET_DB = oldDatabase;
 	if (directory) await rm(directory, { recursive: true, force: true });
@@ -49,7 +64,8 @@ function observe(page, action, game = "mines") {
 	return page
 		.waitForResponse(
 			(r) =>
-				r.url() === origin + "/api/originals/" + game + "/" + action &&
+				r.url() ===
+					origin + "/api/v2/originals/" + game + "/" + action &&
 				r.request().method() === "POST",
 		)
 		.then(async (response) => {
@@ -137,7 +153,10 @@ for (const width of [1440, 390]) {
 			.getByRole("link", { name: "Play Mines", exact: true })
 			.first();
 		await play.waitFor();
-		for (const title of ["Mines", "Crash", "Dice", "Plinko"]) {
+		for (const title of ["Crash", "Dice", "Plinko", "Mines"]) {
+			await page
+				.getByRole("button", { name: "Preview " + title, exact: true })
+				.click();
 			const link = page
 				.getByRole("link", { name: "Play " + title, exact: true })
 				.first();
@@ -148,7 +167,7 @@ for (const width of [1440, 390]) {
 			);
 		}
 		await page
-			.getByRole("button", { name: /^Play wallet, 1,000 coins$/i })
+			.getByRole("button", { name: /^Play wallet, 1,000 play coins$/i })
 			.waitFor();
 		await play.click();
 		await page
@@ -226,7 +245,7 @@ for (const width of [1440, 390]) {
 				name:
 					"Play wallet, " +
 					expected.toLocaleString("en-US") +
-					" coins",
+					" play coins",
 				exact: true,
 			})
 			.waitFor();
@@ -271,7 +290,7 @@ async function flightSeed(commitmentHash) {
 }
 
 for (const width of [1440, 390]) {
-	test(`Crash, Dice, Plinko and the studio catalog at ${width}px`, async (t) => {
+	test(`Crash, Dice and Plinko stay in the public arcade at ${width}px`, async (t) => {
 		const context = await browser.newContext({
 			viewport: { width, height: 844 },
 			serviceWorkers: "block",
@@ -285,16 +304,10 @@ for (const width of [1440, 390]) {
 			unexpected = [];
 		context.on("page", (p) => popups.push(p));
 		page.on("pageerror", (error) => errors.push(error.message));
-		const playerUrl = "https://demo.i-gaming.tools/iframe/plinko-b10/";
 		await context.route(/^https?:/, (route) => {
-			const url = route.request().url();
-			if (new URL(url).origin === origin) return route.continue();
-			if (url === playerUrl)
-				return route.fulfill({
-					contentType: "text/html",
-					body: '<p>Studio test player</p><button onclick="this.textContent=\'Round complete\'">Play preview</button><a target="_blank" href="https://outside.invalid/">Open tab</a><a target="_top" href="https://outside.invalid/">Leave page</a>',
-				});
-			unexpected.push(url);
+			if (new URL(route.request().url()).origin === origin)
+				return route.continue();
+			unexpected.push(route.request().url());
 			return route.abort();
 		});
 		await page.goto(origin);
@@ -304,6 +317,9 @@ for (const width of [1440, 390]) {
 			["dice", "Dice", "Roll dice"],
 			["plinko", "Plinko", "Drop ball"],
 		]) {
+			await page
+				.getByRole("button", { name: "Preview " + title, exact: true })
+				.click();
 			await page
 				.getByRole("link", { name: "Play " + title, exact: true })
 				.first()
@@ -369,7 +385,7 @@ for (const width of [1440, 390]) {
 			const balanceLabel =
 				"Play wallet, " +
 				(balanceMinor / 100).toLocaleString("en-US") +
-				" coins";
+				" play coins";
 			await page
 				.getByRole("button", { name: balanceLabel, exact: true })
 				.waitFor();
@@ -383,67 +399,213 @@ for (const width of [1440, 390]) {
 				.click();
 		}
 
-		await page.goto(origin + "/games/category/keno-and-spin");
-		const catalog = page.getByRole("region", { name: "Studio games" });
-		const category = catalog.getByRole("combobox", {
-			name: "Game category",
-		});
-		await category.waitFor();
-		assert.equal(await category.inputValue(), "keno-and-spin");
-		assert.equal(await catalog.locator("article").count(), 5);
-		await category.selectOption("");
-		await catalog.getByRole("button", { name: "Show more games" }).click();
-		assert.equal(await catalog.locator("article").count(), 48);
-		const search = catalog.getByRole("searchbox", {
-			name: "Search studio games",
-		});
-		await catalog
-			.getByRole("button", { name: "Catalog only", exact: true })
-			.click();
-		await search.fill("Aviator");
-		const unavailable = catalog
-			.locator("article")
-			.filter({ hasText: "Aviator" })
-			.first();
-		await unavailable.waitFor();
-		assert.equal(await unavailable.getByRole("link").count(), 0);
-		assert.equal(
-			await unavailable.getByRole("button", { name: /^Play / }).count(),
-			0,
-		);
-		await unavailable.click();
-		assert.equal(await page.locator("iframe").count(), 0);
-		await search.fill("");
-		await category.selectOption("plinko");
-		await catalog
-			.getByRole("button", { name: "Playable", exact: true })
-			.click();
-		const launch = catalog.getByRole("link", {
-			name: "Play Plinko by BGaming",
-			exact: true,
-		});
-		await launch.click();
-		const player = page.frameLocator('iframe[title="Plinko demo"]');
-		await player.getByRole("button", { name: "Play preview" }).click();
-		await player.getByRole("button", { name: "Round complete" }).waitFor();
-		await player.getByText("Open tab").click();
-		await player.getByText("Leave page").click();
-		assert.equal(
-			new URL(page.url()).pathname,
+		for (const path of [
+			"/dev/studios",
+			"/games/category/keno-and-spin",
 			"/games/studio/019c4c1e-38a6-7dcc-85b5-b00ed1ef4864",
-		);
-		assert.ok(
-			await page.evaluate(
-				() => document.documentElement.scrollWidth <= innerWidth,
-			),
-		);
-		await page
-			.getByRole("button", { name: "Back to games", exact: true })
-			.click();
-		await catalog.waitFor();
-		assert.equal(await page.locator("iframe").count(), 0);
+		]) {
+			const response = await page.goto(origin + path);
+			assert.equal(response.status(), 404);
+			assert.equal(
+				await page
+					.getByRole("region", { name: "Studio games" })
+					.count(),
+				0,
+			);
+			assert.equal(await page.locator("iframe").count(), 0);
+		}
 		assert.deepEqual(popups, []);
 		assert.deepEqual(errors, []);
 		assert.deepEqual(unexpected, []);
 	});
 }
+
+test("studio demos require a separate opted-in development server", async (t) => {
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		serviceWorkers: "block",
+	});
+	t.after(() => context.close());
+	const page = await context.newPage();
+	page.setDefaultTimeout(10000);
+	const errors = [],
+		popups = [],
+		unexpected = [];
+	context.on("page", (p) => popups.push(p));
+	page.on("pageerror", (e) => errors.push(e.message));
+	const playerUrl = "https://demo.i-gaming.tools/iframe/plinko-b10/";
+	await context.route(/^https?:/, (route) => {
+		const url = route.request().url();
+		if (new URL(url).origin === studioOrigin) return route.continue();
+		if (url === playerUrl)
+			return route.fulfill({
+				contentType: "text/html",
+				body: '<p>Studio test player</p><button onclick="this.textContent=\'Round complete\'">Play preview</button><a target="_blank" href="https://outside.invalid/">Open tab</a><a target="_top" href="https://outside.invalid/">Leave page</a>',
+			});
+		unexpected.push(url);
+		return route.abort();
+	});
+
+	await page.goto(studioOrigin + "/games/category/keno-and-spin");
+	const catalog = page.getByRole("region", { name: "Studio games" });
+	const category = catalog.getByRole("combobox", {
+		name: "Game category",
+	});
+	await category.waitFor();
+	assert.equal(await category.inputValue(), "keno-and-spin");
+	assert.equal(await catalog.locator("article").count(), 5);
+	await category.selectOption("");
+	await catalog.getByRole("button", { name: "Show more games" }).click();
+	assert.equal(await catalog.locator("article").count(), 48);
+	const search = catalog.getByRole("searchbox", {
+		name: "Search studio games",
+	});
+	await catalog
+		.getByRole("button", { name: "Catalog only", exact: true })
+		.click();
+	await search.fill("Aviator");
+	const unavailable = catalog
+		.locator("article")
+		.filter({ hasText: "Aviator" })
+		.first();
+	await unavailable.waitFor();
+	assert.equal(await unavailable.getByRole("link").count(), 0);
+	assert.equal(
+		await unavailable.getByRole("button", { name: /^Play / }).count(),
+		0,
+	);
+	await unavailable.click();
+	assert.equal(await page.locator("iframe").count(), 0);
+	await search.fill("");
+	await category.selectOption("plinko");
+	await catalog
+		.getByRole("button", { name: "Playable", exact: true })
+		.click();
+	const launch = catalog.getByRole("link", {
+		name: "Play Plinko by BGaming",
+		exact: true,
+	});
+	await launch.click();
+	const player = page.frameLocator('iframe[title="Plinko demo"]');
+	await player.getByRole("button", { name: "Play preview" }).click();
+	await player.getByRole("button", { name: "Round complete" }).waitFor();
+	await player.getByText("Open tab").click();
+	await player.getByText("Leave page").click();
+	assert.equal(
+		new URL(page.url()).pathname,
+		"/games/studio/019c4c1e-38a6-7dcc-85b5-b00ed1ef4864",
+	);
+	assert.ok(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
+	);
+	await page
+		.getByRole("button", { name: "Back to games", exact: true })
+		.click();
+	await catalog.waitFor();
+	assert.equal(await page.locator("iframe").count(), 0);
+	assert.deepEqual(popups, []);
+	assert.deepEqual(errors, []);
+	assert.deepEqual(unexpected, []);
+});
+
+test("an upgrading browser finishes its old round before the 1,000-coin grant and retains the proof", async (t) => {
+	const db = new DatabaseSync(process.env.EATBET_DB);
+	t.after(() => db.close());
+	const owner = randomBytes(32).toString("base64url");
+	const commitment = commitMines(db, owner);
+	const activeRound = startMines(db, owner, {
+		commitmentId: commitment.commitmentId,
+		requestId: "old-start-for-upgrade",
+		stakeMinor: 1000,
+		mineCount: 2,
+		clientSeed: "before-upgrade",
+	});
+	const mines = await boardFor(activeRound);
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+	});
+	t.after(() => context.close());
+	await context.addCookies([
+		{
+			name: "eatbet_arcade",
+			value: owner,
+			url: origin,
+			httpOnly: true,
+			sameSite: "Strict",
+		},
+	]);
+	// Seed the historical browser format once. A refresh must use its updated state.
+	await context.addInitScript(
+		({ commitment, activeRound }) => {
+			const storageKey = "eatbet.originals.wallet.v1";
+			if (!localStorage.getItem(storageKey))
+				localStorage.setItem(
+					storageKey,
+					JSON.stringify({
+						balanceMinor: 321000,
+						commitment,
+						activeRound,
+						history: [],
+						transactions: [],
+						pending: null,
+					}),
+				);
+		},
+		{ commitment, activeRound },
+	);
+	const page = await context.newPage();
+	page.setDefaultTimeout(10000);
+	await page.goto(origin + "/games/dice");
+	const resume = page.getByRole("link", { name: "Resume Mines" });
+	await resume.waitFor();
+	assert.equal(
+		await page
+			.getByRole("button", { name: "Roll dice", exact: true })
+			.isDisabled(),
+		true,
+	);
+	assert.equal(
+		(await context.cookies()).some((c) => c.name === "eatbet_guest_v2"),
+		false,
+	);
+	await page.getByRole("button", { name: /^Play wallet,/ }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Resume Mines" })
+		.click();
+	await page
+		.getByRole("button", {
+			name: "Tile " + (mines[0] + 1) + ", covered",
+			exact: true,
+		})
+		.click();
+	await page
+		.getByRole("button", {
+			name: "Play wallet, 1,000 play coins",
+			exact: true,
+		})
+		.waitFor();
+	await page.reload();
+	await page.getByText("Previous wallet", { exact: true }).waitFor();
+	await page
+		.getByRole("button", {
+			name:
+				"View fairness proof for nonce " +
+				activeRound.nonce +
+				", previous wallet",
+			exact: true,
+		})
+		.click();
+	await page
+		.getByRole("button", { name: "Verify round", exact: true })
+		.click();
+	await page
+		.getByText(/Verified\. The seed, mine positions and payout match/)
+		.waitFor();
+	assert.equal(
+		await page.getByRole("link", { name: "Resume Mines" }).count(),
+		0,
+	);
+});

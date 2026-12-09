@@ -1,0 +1,47 @@
+/* Blue Hour. Change the base palette and type here. Board highlights, shadows,
+   form controls and the Crash canvas all derive their colours from these roles. */
+@font-face {
+	font-family: Geist;
+	src: url("/fonts/geist-latin.woff2") format("woff2");
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: "IBM Plex Mono";
+	src: url("/fonts/plex-mono-500.woff2") format("woff2");
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+}
+:root {
+	color-scheme: dark;
+	--bg: #071527;
+	--surface: #0d2037;
+	--raised: #142c45;
+	--line: #335371;
+	--text: #f3f8ff;
+	--muted: #aec6de;
+	--accent: #47dcf7;
+	--accent-ink: #041a29;
+	--focus: #a9f3ff;
+	--danger: #ffa8a8;
+	--success: #85f0c4;
+	--shadow: #020914;
+	--font-ui: Geist, system-ui, sans-serif;
+	--font-mono: "IBM Plex Mono", ui-monospace, monospace;
+	--radius: 12px;
+	--radius-control: 8px;
+	--edge: color-mix(in srgb, var(--line) 74%, var(--muted));
+	--tile-top: color-mix(in srgb, var(--raised) 83%, var(--accent));
+	--tile-front: color-mix(in srgb, var(--raised) 94%, var(--accent));
+	--selection: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	--danger-surface: color-mix(in srgb, var(--danger) 19%, var(--bg));
+	--success-surface: color-mix(in srgb, var(--success) 16%, var(--bg));
+	--grid-line: color-mix(in srgb, var(--line) 25%, transparent);
+	--accent-light: color-mix(in srgb, var(--text) 56%, var(--accent));
+	--accent-deep: color-mix(in srgb, var(--accent) 53%, var(--bg));
+	--oa-mint: var(--accent);
+	--oa-muted: var(--muted);
+	--oa-line: var(--line);
+}

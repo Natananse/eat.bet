@@ -2,7 +2,6 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gameFramePolicy } from "../shared/game-frames.mjs";
 import { createApi, openDatabase } from "./http.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/client");
@@ -37,7 +36,7 @@ const server = createServer((req, res) =>
 			const isPage =
 				path === "/" ||
 				path === "/favourites" ||
-				/^\/games\/(?:(?:category|studio)\/)?[A-Za-z0-9_-]+\/?$/.test(path);
+				/^\/games\/(mines|crash|dice|plinko)\/?$/.test(path);
 			const file = isPage ? resolve(root, "index.html") : target;
 			const content = await readFile(file);
 			res.writeHead(200, {
@@ -45,8 +44,7 @@ const server = createServer((req, res) =>
 					mime[extname(file)] || "application/octet-stream",
 				"X-Content-Type-Options": "nosniff",
 				"Referrer-Policy": "same-origin",
-				"Content-Security-Policy":
-					`default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; ${gameFramePolicy}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+				"Content-Security-Policy": `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
 			});
 			res.end(req.method === "HEAD" ? undefined : content);
 		} catch {

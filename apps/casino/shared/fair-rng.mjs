@@ -6,6 +6,7 @@ export function fairBlockMessage(domain, clientSeed, nonce, block) {
 	return JSON.stringify([domain, clientSeed, nonce, block]);
 }
 
+// Hash the literal hex text. Decoding it to binary would change every saved receipt.
 export async function commitServerSeed(serverSeed) {
 	const digest = await crypto.subtle.digest(
 		"SHA-256",

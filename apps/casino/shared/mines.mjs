@@ -19,6 +19,7 @@ export function* minesShuffle(mineCount) {
 	let words;
 	for (let end = MINES_CELLS - 1; end > 0; end--) {
 		const choices = end + 1;
+		// Drop the incomplete final group so every possible swap has equally many words.
 		const limit = 0x100000000 - (0x100000000 % choices);
 		let word;
 		do {
@@ -79,6 +80,7 @@ export function minesPayout(stakeMinor, mineCount, safeReveals) {
 	if (!Number.isSafeInteger(stakeMinor) || stakeMinor < 0)
 		throw new RangeError("Invalid stake.");
 	const [numerator, denominator] = odds(mineCount, safeReveals);
+	// Divide once using exact integers. The rounded UI multiplier is for display only.
 	const result = (BigInt(stakeMinor) * numerator) / denominator;
 	if (result > BigInt(Number.MAX_SAFE_INTEGER))
 		throw new RangeError("Return exceeds the supported amount.");

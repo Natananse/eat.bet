@@ -20,6 +20,7 @@ import { useGameSound } from "./gameSound";
 import "./round.css";
 
 type HistoryRound = ArcadeRound & {
+	archived?: boolean;
 	commitment: { commitmentId: string; serverSeedHash: string; nonce: number };
 	finishedAt: string;
 };
@@ -41,7 +42,10 @@ export function useArcadeGame(game: ArcadeGame) {
 	const sound = useGameSound(game);
 	const sounded = useRef("");
 	const betCoins = Number(stake);
+	const canStartNew =
+		snapshot.walletVersion === 2 && snapshot.walletStatus === "ready";
 	const validBet =
+		canStartNew &&
 		Number.isSafeInteger(betCoins) &&
 		betCoins > 0 &&
 		betCoins <= snapshot.balance &&
@@ -50,7 +54,10 @@ export function useArcadeGame(game: ArcadeGame) {
 		!session.activeRound;
 	const history: HistoryRound[] = session.history;
 	const needsCommitment =
-		!session.commitment && !session.activeRound && !session.pending;
+		canStartNew &&
+		!session.commitment &&
+		!session.activeRound &&
+		!session.pending;
 	useEffect(() => {
 		let mounted = true;
 		if (needsCommitment)
@@ -122,6 +129,7 @@ export function useArcadeGame(game: ArcadeGame) {
 		pending: session.pending,
 		busy,
 		validBet,
+		canStartNew,
 		error,
 		stake,
 		setStake,
@@ -307,7 +315,8 @@ export function RoundScreen({
 						</p>
 					)}
 					{!model.busy &&
-						(model.pending || (model.error && !receipt)) && (
+						(model.pending ||
+							(model.canStartNew && model.error && !receipt)) && (
 							<button
 								className="oa-secondary"
 								disabled={model.busy}
@@ -357,7 +366,12 @@ export function RoundScreen({
 									}
 									onClick={() => setSelected(entry.roundId)}
 								>
-									<span>#{entry.nonce}</span>
+									<span>
+										#{entry.nonce}
+										{entry.archived
+											? " · Previous wallet"
+											: ""}
+									</span>
 									<strong>
 										{coinFormat.format(entry.multiplier)}×
 									</strong>

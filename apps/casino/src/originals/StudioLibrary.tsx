@@ -11,8 +11,8 @@ import {
 import { studioCategories, type StudioGame } from "./studioCatalog";
 import "./studioLibrary.css";
 
-const atlas = "/originals/studio/atlas.webp";
-const editionAtlas = "/originals/studio/editions.webp";
+import atlas from "./studio-art/atlas.webp";
+import editionAtlas from "./studio-art/editions.webp";
 const editions: Readonly<Record<string, number>> = {
 	"classic keno": 0,
 	"fast keno": 1,
@@ -82,7 +82,9 @@ export function studioCoverStyle(game: StudioGame): CSSProperties {
 			backgroundSize: "cover",
 			backgroundPosition: "center",
 		};
-	const choices = themes.find(([pattern]) => pattern.test(game.title))?.[1] ?? [0, 1, 2, 8, 9, 10, 14];
+	const choices = themes.find(([pattern]) =>
+		pattern.test(game.title),
+	)?.[1] ?? [0, 1, 2, 8, 9, 10, 14];
 	const key = game.title
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, " ")
@@ -90,7 +92,9 @@ export function studioCoverStyle(game: StudioGame): CSSProperties {
 	const edition =
 		key === "classic keno" && game.provider === "BC Originals"
 			? undefined
-			: (/olympus|^3 thunders$/i.test(game.title) ? 7 : editions[key]);
+			: /olympus|^3 thunders$/i.test(game.title)
+				? 7
+				: editions[key];
 	const index = edition ?? choices[hash % choices.length];
 	return {
 		backgroundImage: `url("${edition === undefined ? atlas : editionAtlas}")`,

@@ -1,4 +1,10 @@
 import {
+	initGuestWallets,
+	openGuestWallet,
+	resetGuestWallet,
+	guestGame,
+} from "./guest-wallet.mjs";
+import {
 	createHash,
 	randomBytes,
 	randomUUID,
@@ -11,25 +17,22 @@ import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { normalizePhone, phoneEntryError } from "../shared/phone.mjs";
-import {
-	initLedger,
-	getHistory,
-	topUp,
-	withdraw,
-	playKeno,
-	kenoRules,
-} from "./ledger.mjs";
+import { initLedger, getHistory, playKeno, kenoRules } from "./ledger.mjs";
 
 import { sendCatalogArtwork } from "./artwork.mjs";
 import {
 	initOriginalMines,
-	commitMines,
 	startMines,
 	revealMines,
 	cashoutMines,
 	getMinesRound,
 } from "./original-mines.mjs";
-import { initArcadeRounds, commitArcade, startArcade, getArcadeRound, cashoutArcade } from "./arcade-rounds.mjs";
+import {
+	initArcadeRounds,
+	startArcade,
+	getArcadeRound,
+	cashoutArcade,
+} from "./arcade-rounds.mjs";
 
 const deriveKey = promisify(scrypt);
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -93,6 +96,7 @@ export function openDatabase(
 	initLedger(db);
 	initOriginalMines(db);
 	initArcadeRounds(db);
+	initGuestWallets(db);
 	return db;
 }
 
@@ -167,7 +171,7 @@ export function createApi(db) {
 			);
 			const origin = req.headers.origin;
 			if (
-				method === "POST" &&
+				(method === "POST" || path.startsWith("/api/v2/originals/")) &&
 				(req.headers["sec-fetch-site"] === "cross-site" ||
 					(origin !== undefined &&
 						origin !==
@@ -175,21 +179,66 @@ export function createApi(db) {
 			) {
 				throw problem(403, "Request origin is not allowed.");
 			}
+			if (path.startsWith("/api/v2/originals/")) {
+				const endpoint = path.slice("/api/v2/originals/".length);
+				const token = req.headers.cookie?.match(
+					/(?:^|;\s*)eatbet_guest_v2=([\w-]{43})(?:;|$)/,
+				)?.[1];
+				if (method === "GET" && endpoint === "wallet") {
+					const opened = openGuestWallet(db, token);
+					if (opened.created)
+						res.setHeader(
+							"Set-Cookie",
+							`eatbet_guest_v2=${opened.token}; Path=/api/v2/originals; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? "; Secure" : ""}`,
+						);
+					return send(res, 200, opened.wallet);
+				}
+				if (method === "POST" && endpoint === "wallet/reset")
+					return send(
+						res,
+						200,
+						resetGuestWallet(db, token, await jsonBody(req)),
+					);
+				const route =
+					/^(mines|crash|dice|plinko)\/(commit|start|reveal|cashout|round\/([\w.:-]+))$/.exec(
+						endpoint,
+					);
+				if (route) {
+					const [, game, action, id] = route;
+					if (method === "GET" && id)
+						return send(
+							res,
+							200,
+							guestGame(db, token, game, "round", {
+								roundId: id,
+							}),
+						);
+					if (method === "POST" && !id)
+						return send(
+							res,
+							200,
+							guestGame(
+								db,
+								token,
+								game,
+								action,
+								await jsonBody(req),
+							),
+						);
+				}
+				throw problem(404, "This play-coin endpoint does not exist.");
+			}
 			if (path.startsWith("/api/originals/mines/")) {
 				const action = path.slice("/api/originals/mines/".length);
-				let owner = req.headers.cookie?.match(
+				const owner = req.headers.cookie?.match(
 					/(?:^|;\s*)eatbet_arcade=([\w-]{43})(?:;|$)/,
 				)?.[1];
-				if (method === "POST" && action === "commit") {
-					await jsonBody(req);
-					if (!owner) owner = randomBytes(32).toString("base64url");
-					// This guest session owns the secret seed on the server, independent of login.
-					res.setHeader(
-						"Set-Cookie",
-						`eatbet_arcade=${owner}; Path=/api/originals/mines; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? "; Secure" : ""}`,
+				if (method === "POST" && action === "commit")
+					throw problem(
+						410,
+						"This legacy game can only finish an existing round.",
 					);
-					return send(res, 200, commitMines(db, owner));
-				}
+
 				if (!owner)
 					throw problem(
 						401,
@@ -214,23 +263,46 @@ export function createApi(db) {
 					);
 				throw problem(404, "This Mines action does not exist.");
 			}
-			const arcade = path.match(/^\/api\/originals\/(crash|dice|plinko)\/(commit|start|cashout|round\/[^/]+)$/);
+			const arcade = path.match(
+				/^\/api\/originals\/(crash|dice|plinko)\/(commit|start|cashout|round\/[^/]+)$/,
+			);
 			if (arcade) {
 				const [, game, action] = arcade;
-				let owner = req.headers.cookie?.match(/(?:^|;\s*)eatbet_originals=([\w-]{43})(?:;|$)/)?.[1];
-				if (method === "POST" && action === "commit") {
-					await jsonBody(req);
-					owner ??= randomBytes(32).toString("base64url");
-					res.setHeader("Set-Cookie", `eatbet_originals=${owner}; Path=/api/originals; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? "; Secure" : ""}`);
-					return send(res, 200, commitArcade(db, owner, game));
-				}
-				if (!owner) throw problem(401, "Request a game commitment before playing.");
+				const owner = req.headers.cookie?.match(
+					/(?:^|;\s*)eatbet_originals=([\w-]{43})(?:;|$)/,
+				)?.[1];
+				if (method === "POST" && action === "commit")
+					throw problem(
+						410,
+						"This legacy game can only finish an existing round.",
+					);
+				if (!owner)
+					throw problem(
+						401,
+						"Request a game commitment before playing.",
+					);
 				if (method === "GET" && action.startsWith("round/"))
-					return send(res, 200, getArcadeRound(db, owner, game, action.slice(6)));
+					return send(
+						res,
+						200,
+						getArcadeRound(db, owner, game, action.slice(6)),
+					);
 				if (method === "POST" && action === "start")
-					return send(res, 200, startArcade(db, owner, game, await jsonBody(req)));
-				if (method === "POST" && action === "cashout" && game === "crash")
-					return send(res, 200, cashoutArcade(db, owner, game, await jsonBody(req)));
+					return send(
+						res,
+						200,
+						startArcade(db, owner, game, await jsonBody(req)),
+					);
+				if (
+					method === "POST" &&
+					action === "cashout" &&
+					game === "crash"
+				)
+					return send(
+						res,
+						200,
+						cashoutArcade(db, owner, game, await jsonBody(req)),
+					);
 				throw problem(404, "Unknown game action.");
 			}
 			const token = req.headers.cookie?.match(
@@ -340,12 +412,13 @@ export function createApi(db) {
 			}
 			if (
 				method === "POST" &&
-				[
-					"/api/wallet/deposit",
-					"/api/wallet/withdraw",
-					"/api/bets",
-				].includes(path)
-			) {
+				["/api/wallet/deposit", "/api/wallet/withdraw"].includes(path)
+			)
+				throw problem(
+					410,
+					"Deposits and withdrawals are unavailable in this play-coin arcade.",
+				);
+			if (method === "POST" && path === "/api/bets") {
 				const data = await jsonBody(req);
 				// Resolve the active session after the complete body has arrived.
 				const user = sessionUser();
@@ -359,28 +432,17 @@ export function createApi(db) {
 						400,
 						"A valid request reference is required.",
 					);
-				if (path === "/api/bets") {
-					const round = playKeno(db, user.id, {
-						gameId: data.gameId,
-						numbers: data.numbers,
-						stakeMinor: data.stakeMinor,
-						requestId,
-					});
-					return send(res, 200, {
-						...round,
-						hits: round.hits.length,
-						matched: round.hits,
-					});
-				}
-				const operation = path.endsWith("/deposit") ? topUp : withdraw;
-				return send(
-					res,
-					200,
-					operation(db, user.id, {
-						amountMinor: data.amount,
-						requestId,
-					}),
-				);
+				const round = playKeno(db, user.id, {
+					gameId: data.gameId,
+					numbers: data.numbers,
+					stakeMinor: data.stakeMinor,
+					requestId,
+				});
+				return send(res, 200, {
+					...round,
+					hits: round.hits.length,
+					matched: round.hits,
+				});
 			}
 			throw problem(404, "This endpoint does not exist.");
 		} catch (e) {

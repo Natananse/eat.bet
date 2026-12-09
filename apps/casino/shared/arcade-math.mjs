@@ -121,10 +121,12 @@ export function* arcadeOutcome(game) {
 			return { path, bin: path.reduce((sum, bit) => sum + bit, 0) };
 		}
 		if (game === "crash") {
+			// Subtracting from 2³² keeps the divisor positive even for the largest word.
 			const denominator = BigInt(uint32Range - data.getUint32(0, false));
 			const point = Number((100n * BigInt(uint32Range)) / denominator);
 			return { crashPoint: Math.min(10000, point) / 100 };
 		}
+		// The top 96 words would give faces 1–96 one extra possible input each.
 		const limit = uint32Range - (uint32Range % 100);
 		for (let offset = 0; offset < bytes.length; offset += 4) {
 			const value = data.getUint32(offset, false);

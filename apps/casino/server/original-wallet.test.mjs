@@ -18,7 +18,7 @@ async function setupWallet(t) {
 	t.after(() => db.close());
 	const owner = "testDemoWalletOwner00000000000000000000";
 	const walletPath = fileURLToPath(
-		new URL("../src/originals/wallet.ts", import.meta.url),
+		new URL("../src/originals/legacy-wallet.ts", import.meta.url),
 	);
 	const bundle = await build({
 		configFile: false,

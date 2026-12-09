@@ -1,5 +1,4 @@
 import { games, type GameDefinition } from "./games";
-import { studioById, type StudioGame } from "./studioCatalog";
 import type { ComponentType } from "react";
 import Mines from "./Mines";
 import Crash from "./Crash";
@@ -33,17 +32,6 @@ export class InHouseProvider implements GameProvider {
 	}
 }
 
-class StudioDemoProvider implements GameProvider {
-	async launchGame(gameId: string) {
-		const game = studioById.get(gameId);
-		if (game?.status !== "available")
-			throw new Error("This title has no on-site demo.");
-		return { route: game.route };
-	}
-}
-
 const inHouse = new InHouseProvider();
-const studios = new StudioDemoProvider();
 export const playerFor = (game: GameDefinition) => inHouse.playerFor(game.id);
-export const launchGame = (game: GameDefinition | StudioGame) =>
-	("categoryIds" in game ? studios : inHouse).launchGame(game.id);
+export const launchGame = (game: GameDefinition) => inHouse.launchGame(game.id);

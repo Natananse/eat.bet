@@ -1,14 +1,6 @@
 .round-screen {
-	--round-accent: #77edc0;
-}
-.round-crash {
-	--round-accent: #ffa47e;
-}
-.round-dice {
-	--round-accent: #bdabff;
-}
-.round-plinko {
-	--round-accent: #80d8ff;
+	--round-accent: var(--accent);
+	font-family: var(--font-ui);
 }
 .round-header,
 .round-control-head,
@@ -48,7 +40,7 @@
 .round-history {
 	min-width: 0;
 	border: 1px solid var(--oa-line);
-	background: #101914;
+	background: var(--surface);
 	border-radius: 16px;
 }
 .round-board {
@@ -75,7 +67,7 @@
 	display: grid;
 	gap: 0.4rem;
 	font-size: 0.87rem;
-	color: #cddad3;
+	color: var(--muted);
 }
 .round-field span {
 	position: relative;
@@ -85,11 +77,11 @@
 .round-field input {
 	min-width: 0;
 	width: 100%;
-	background: #0a110e;
-	border: 1px solid #3e5148;
+	background: var(--bg);
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	padding: 0.65rem 0.8rem;
-	color: #f0f6f2;
+	color: var(--text);
 }
 .round-field input[type="number"] {
 	padding-right: 4rem;
@@ -102,7 +94,7 @@
 .round-bet-button {
 	width: 100%;
 	background: var(--round-accent);
-	color: #101811;
+	color: var(--accent-ink);
 	border: 0;
 	font-weight: 700;
 	padding: 0.8rem;
@@ -127,11 +119,11 @@
 .round-receipt code,
 .round-proof code {
 	overflow-wrap: anywhere;
-	color: #d3dfd9;
+	color: var(--muted);
 	font-size: 0.78rem;
 }
 .round-error {
-	color: #ffb1a3;
+	color: var(--danger);
 	margin: 0;
 }
 .round-history {
@@ -149,8 +141,8 @@
 	min-width: 85px;
 	border: 1px solid var(--oa-line);
 	border-radius: 8px;
-	background: #111e18;
-	color: #d8e5dd;
+	background: var(--surface);
+	color: var(--muted);
 	padding: 0.4rem 0.65rem;
 	text-align: left;
 }
@@ -201,4 +193,15 @@
 		grid-template-columns: 1fr;
 		gap: 0.1rem;
 	}
+}
+
+.round-receipt code,
+.round-proof code,
+.round-control-head span,
+.round-history-list strong {
+	font-family: var(--font-mono);
+}
+.round-screen :is(input, button, summary):focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 3px;
 }

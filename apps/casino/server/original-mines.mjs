@@ -1,3 +1,4 @@
+import { transaction } from "./sqlite-transaction.mjs";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { fairBlockMessage } from "../shared/fair-rng.mjs";
 import {
@@ -39,18 +40,6 @@ function ownerHash(token) {
 	if (typeof token !== "string" || !/^[a-zA-Z0-9_-]{32,128}$/.test(token))
 		throw problem(401, "Your browser needs a Mines session.");
 	return sha256(token);
-}
-
-function transaction(db, work) {
-	db.exec("BEGIN IMMEDIATE");
-	try {
-		const result = work();
-		db.exec("COMMIT");
-		return result;
-	} catch (error) {
-		db.exec("ROLLBACK");
-		throw error;
-	}
 }
 
 function commitment(row) {

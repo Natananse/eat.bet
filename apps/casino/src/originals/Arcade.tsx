@@ -1,43 +1,30 @@
 import {
+	lazy,
+	Suspense,
 	useEffect,
 	useRef,
 	useState,
 	useSyncExternalStore,
 	type MouseEvent,
 } from "react";
-import {
-	ArrowLeft,
-	ChevronDown,
-	Coins,
-	Gamepad2,
-	Grid2X2,
-	Heart,
-	LockKeyhole,
-	UserRound,
-	X,
-} from "lucide-react";
-import Account from "../Account.jsx";
+import { ArrowLeft, Database, Heart, X } from "lucide-react";
+import { AuthDialog } from "../Account.jsx";
 import { api } from "../api.js";
 import { games, type GameDefinition } from "./games";
 import { launchGame, playerFor } from "./providers";
-import { getSnapshot, subscribe } from "./wallet";
-
+import { bootstrapWallet, getSnapshot, subscribe } from "./wallet";
 import { coinFormat } from "./coins";
 import { Modal, WalletPanel } from "./WalletPanel";
 import { GameTile } from "./GameTile";
-import { StudioLibrary } from "./StudioLibrary";
-import {
-	studioById,
-	studioCategories,
-	studioGames,
-	type StudioGame,
-} from "./studioCatalog";
-import ProviderGame from "../ProviderGame.jsx";
 
+const DevStudios = __SHOW_STUDIO_DEMOS__
+	? lazy(() => import("./DevStudios"))
+	: undefined;
 const favouriteKey = "eatbet.originals.favourites.v1";
+const cleanPath = () => window.location.pathname.replace(/\/$/, "") || "/";
+const cells = Array.from({ length: 25 }, (_, i) => i);
 type Player = { id: string; phone: string };
 type Panel = "wallet" | "login" | "register" | "profile" | null;
-const cleanPath = () => window.location.pathname.replace(/\/$/, "") || "/";
 
 function savedFavourites(): string[] {
 	try {
@@ -45,147 +32,186 @@ function savedFavourites(): string[] {
 			localStorage.getItem(favouriteKey) || "[]",
 		);
 		return Array.isArray(saved)
-			? saved.filter(
-					(id) =>
-						studioById.has(id) ||
-						games.some((game) => game.id === id),
-				)
+			? saved.filter((id): id is string => typeof id === "string")
 			: [];
 	} catch {
 		return [];
 	}
 }
 
+function follow(event: MouseEvent<HTMLAnchorElement>) {
+	if (
+		event.button !== 0 ||
+		event.metaKey ||
+		event.ctrlKey ||
+		event.shiftKey ||
+		event.altKey
+	)
+		return false;
+	event.preventDefault();
+	return true;
+}
+
+function Preview({
+	game,
+	play,
+}: {
+	game: GameDefinition;
+	play: (event: MouseEvent<HTMLAnchorElement>, game: GameDefinition) => void;
+}) {
+	return (
+		<section
+			className={"oa-preview preview-" + game.id}
+			id="oa-preview"
+			aria-labelledby="oa-preview-title"
+		>
+			<div className="oa-preview-heading">
+				<h2 id="oa-preview-title">{game.title}</h2>
+				<p>{game.description}</p>
+			</div>
+			<div className="oa-preview-visual" aria-hidden="true">
+				{game.id === "mines" ? (
+					<div className="oa-preview-grid">
+						{cells.map((i) => (
+							<i key={i} />
+						))}
+					</div>
+				) : (
+					<img
+						className="oa-preview-symbol"
+						src={game.thumbnail}
+						alt=""
+					/>
+				)}
+			</div>
+			<div className="oa-preview-action">
+				{game.status === "available" ? (
+					<a
+						className="oa-play"
+						href={game.route}
+						onClick={(e) => play(e, game)}
+					>
+						Play {game.title}
+					</a>
+				) : (
+					<button className="oa-play" type="button" disabled>
+						Coming soon
+					</button>
+				)}
+			</div>
+		</section>
+	);
+}
+
 export function Arcade() {
 	const [path, setPath] = useState(cleanPath);
 	const [favourites, setFavourites] = useState(savedFavourites);
-	const opener = useRef<HTMLElement | null>(null);
-	const lobbyLocation = useRef({ path: "/", scroll: 0 });
-	const [libraryPath, setLibraryPath] = useState(() => {
-		const url = cleanPath();
-		return url === "/favourites" || url.startsWith("/games/category/")
-			? url
-			: "/";
-	});
+	const [selected, setSelected] = useState(games[0].id);
 	const [panel, setPanel] = useState<Panel>(null);
 	const [user, setUser] = useState<Player | null>(null);
 	const [error, setError] = useState("");
-	const balance = useSyncExternalStore(subscribe, getSnapshot).balance;
+	const opener = useRef<HTMLElement | null>(null);
+	const lastLobby = useRef("/");
+	const walletButton = useRef<HTMLButtonElement>(null);
+	const wallet = useSyncExternalStore(subscribe, getSnapshot);
+	const ready = wallet.walletStatus === "ready";
 	const game = games.find((entry) => entry.route === path);
-	const Player = game?.status === "available" ? playerFor(game) : undefined;
-	const studio = path.startsWith("/games/studio/")
-		? studioById.get(path.split("/").at(-1)!)
-		: undefined;
-	const browse =
-		path === "/" ||
-		path === "/favourites" ||
-		path.startsWith("/games/category/");
-	const favouritesOnly = libraryPath === "/favourites";
-	const categoryId = libraryPath.startsWith("/games/category/")
-		? libraryPath.split("/").at(-1)
-		: undefined;
-	const category = studioCategories.find((entry) => entry.id === categoryId);
-	const filtered = favouritesOnly
+	const ActiveGame =
+		game?.status === "available" ? playerFor(game) : undefined;
+	const favouritesOnly = path === "/favourites";
+	const browse = path === "/" || favouritesOnly;
+	const dev =
+		DevStudios &&
+		(path === "/dev/studios" ||
+			path.startsWith("/games/category/") ||
+			path.startsWith("/games/studio/"));
+	const shown = favouritesOnly
 		? games.filter((entry) => favourites.includes(entry.id))
 		: games;
-	const studios = favouritesOnly
-		? studioGames.filter((entry) => favourites.includes(entry.id))
-		: studioGames;
+	const preview = shown.find((entry) => entry.id === selected) || shown[0];
+	const previous =
+		wallet.walletVersion === 1
+			? games.find((entry) => {
+					if (entry.id === "mines")
+						return wallet.activeRound || wallet.pending;
+					const state =
+						wallet[entry.id as "crash" | "dice" | "plinko"];
+					return state.activeRound || state.pending;
+				})
+			: undefined;
+
 	useEffect(() => {
-		const update = () => {
-			const url = cleanPath();
-			setPath(url);
-			if (
-				url === "/" ||
-				url === "/favourites" ||
-				url.startsWith("/games/category/")
-			)
-				setLibraryPath(url);
+		let live = true;
+		const pop = () => {
+			setPath(cleanPath());
 			setPanel(null);
+			setError("");
 		};
-		const sync = (event: StorageEvent) => {
-			if (event.key === favouriteKey) setFavourites(savedFavourites());
+		const changed = (event: StorageEvent) => {
+			if (event.key === favouriteKey || event.key === null)
+				setFavourites(savedFavourites());
 		};
-		window.addEventListener("popstate", update);
-		window.addEventListener("storage", sync);
-		let active = true;
+		window.addEventListener("popstate", pop);
+		window.addEventListener("storage", changed);
+		void bootstrapWallet().catch(() => {});
 		api("/session")
 			.then((result) => {
-				if (active) setUser(result.user);
+				if (live) setUser(result.user);
 			})
 			.catch(() => {});
 		return () => {
-			active = false;
-			window.removeEventListener("popstate", update);
-			window.removeEventListener("storage", sync);
+			live = false;
+			window.removeEventListener("popstate", pop);
+			window.removeEventListener("storage", changed);
 		};
 	}, []);
 	useEffect(() => {
 		document.title =
 			(game?.title ||
-				studio?.title ||
-				category?.title ||
-				(favouritesOnly ? "Favourites" : "Game lobby")) + " | eat.bet";
-	}, [game, studio, category, favouritesOnly]);
+				(favouritesOnly
+					? "Favourites"
+					: browse
+						? "Lobby"
+						: dev
+							? "Studio demos"
+							: "Game not found")) + " | eat.bet";
+	}, [game, favouritesOnly, browse, dev]);
 
-	function navigate(next: string, scroll = 0) {
-		if (browse) lobbyLocation.current = { path, scroll: window.scrollY };
-		if (
-			next === "/" ||
-			next === "/favourites" ||
-			next.startsWith("/games/category/")
-		)
-			setLibraryPath(next);
+	function navigate(next: string) {
+		if (browse) lastLobby.current = path;
 		if (next !== cleanPath()) history.pushState(null, "", next);
 		setPath(next);
 		setError("");
 		setPanel(null);
-		requestAnimationFrame(() => window.scrollTo({ top: scroll }));
+		window.scrollTo({ top: 0 });
 	}
-	function useLocalLink(event: MouseEvent<HTMLAnchorElement>) {
-		if (
-			event.button !== 0 ||
-			event.metaKey ||
-			event.ctrlKey ||
-			event.shiftKey ||
-			event.altKey
-		)
-			return false;
-		event.preventDefault();
-		return true;
-	}
-	function browseLink(event: MouseEvent<HTMLAnchorElement>, next: string) {
-		if (useLocalLink(event)) {
-			navigate(next);
-		}
+	function link(event: MouseEvent<HTMLAnchorElement>, next: string) {
+		if (follow(event)) navigate(next);
 	}
 	async function play(
 		event: MouseEvent<HTMLAnchorElement>,
 		entry: GameDefinition,
 	) {
-		if (!useLocalLink(event)) return;
-		await openGame(entry);
-	}
-	function returnToLobby() {
-		const saved = lobbyLocation.current;
-		navigate(saved.path, saved.scroll);
-		requestAnimationFrame(() =>
-			opener.current?.focus({ preventScroll: true }),
-		);
-	}
-	async function openGame(entry: GameDefinition | StudioGame) {
-		opener.current =
-			document.activeElement instanceof HTMLElement
-				? document.activeElement
-				: null;
+		if (!follow(event)) return;
+		opener.current = event.currentTarget;
 		try {
-			const launch = await launchGame(entry);
-			navigate(launch.route);
+			navigate((await launchGame(entry)).route);
 		} catch (cause) {
 			setError(
 				cause instanceof Error
 					? cause.message
 					: "Could not launch game.",
+			);
+		}
+	}
+	function back(event: MouseEvent<HTMLAnchorElement>) {
+		if (follow(event)) {
+			navigate(lastLobby.current);
+			requestAnimationFrame(() =>
+				(opener.current?.isConnected
+					? opener.current
+					: document.querySelector<HTMLElement>(".oa-play")
+				)?.focus({ preventScroll: true }),
 			);
 		}
 	}
@@ -201,6 +227,17 @@ export function Arcade() {
 			setError("This browser could not save your favourites.");
 		}
 	}
+	function closePanel() {
+		setPanel(null);
+		requestAnimationFrame(() =>
+			walletButton.current?.focus({ preventScroll: true }),
+		);
+	}
+	const titleBalance = ready
+		? coinFormat.format(wallet.balance)
+		: wallet.walletStatus === "error"
+			? "Unavailable"
+			: "Loading…";
 
 	return (
 		<div className="originals-shell">
@@ -210,197 +247,168 @@ export function Arcade() {
 						className="oa-brand"
 						href="/"
 						aria-label="eat.bet lobby"
-						onClick={(e) => browseLink(e, "/")}
+						onClick={(e) => link(e, "/")}
 					>
-						<span className="oa-brand-symbol" aria-hidden="true">
-							<i />
-							<i />
-							<i />
-						</span>
-						eat<span>.bet</span>
+						eat.bet
 					</a>
 					<nav
 						className="oa-navigation"
 						aria-label="Arcade navigation"
 					>
 						<a
-							className={!favouritesOnly ? "current" : ""}
-							aria-current={
-								browse && !favouritesOnly ? "page" : undefined
-							}
 							href="/"
-							onClick={(e) => browseLink(e, "/")}
+							className={!favouritesOnly ? "current" : ""}
+							aria-current={path === "/" ? "page" : undefined}
+							onClick={(e) => link(e, "/")}
 						>
-							<Grid2X2 size={16} /> Game lobby
+							Lobby
 						</a>
 						<a
+							href="/favourites"
 							className={favouritesOnly ? "current" : ""}
 							aria-current={favouritesOnly ? "page" : undefined}
-							href="/favourites"
-							onClick={(e) => browseLink(e, "/favourites")}
+							onClick={(e) => link(e, "/favourites")}
 						>
-							<Heart size={16} /> Favourites
+							<Heart aria-hidden="true" /> Favourites
 						</a>
 					</nav>
-					<div className="oa-utilities">
-						<button
-							className="oa-balance"
-							aria-label={`Play wallet, ${coinFormat.format(balance)} coins`}
-							onClick={() => setPanel("wallet")}
-						>
-							<span className="oa-coin">
-								<Coins size={16} />
-							</span>
-							<span>{coinFormat.format(balance)}</span>
-							<ChevronDown size={13} />
-						</button>
-						<button
-							className="oa-profile"
-							aria-label={user ? "My account" : "Log in"}
-							title={user ? "My account" : "Log in"}
-							onClick={() => setPanel(user ? "profile" : "login")}
-						>
-							<UserRound size={19} />
-						</button>
-					</div>
+					<button
+						className="oa-balance"
+						type="button"
+						ref={walletButton}
+						aria-label={`Play wallet, ${titleBalance} play coins`}
+						onClick={() => setPanel("wallet")}
+					>
+						<Database aria-hidden="true" />
+						<strong>{titleBalance} </strong>
+						<span>play coins</span>
+					</button>
 				</div>
 			</header>
-			<main className={"oa-main" + (browse ? "" : " oa-game-main")}>
-				{error && (
-					<div className="oa-error" role="alert">
-						{error}
-						<button
-							aria-label="Dismiss"
-							onClick={() => setError("")}
-						>
-							<X size={16} />
-						</button>
-					</div>
-				)}
-				<div hidden={!browse}>
-					{!category && (
+			{wallet.walletVersion === 1 && previous && (
+				<aside className="oa-notice" role="status">
+					Finish your previous round to open the server wallet.{" "}
+					<a
+						href={previous.route}
+						onClick={(e) => link(e, previous.route)}
+					>
+						Resume {previous.title}
+					</a>
+				</aside>
+			)}
+			{error && (
+				<div className="oa-error" role="alert">
+					{error}
+					<button aria-label="Dismiss" onClick={() => setError("")}>
+						<X size={16} />
+					</button>
+				</div>
+			)}
+			<main className={browse ? "oa-lobby" : "oa-game-main"}>
+				{browse ? (
+					<>
 						<section
 							className="oa-library"
 							aria-label={
-								favouritesOnly ? "Favourites" : "Original games"
+								favouritesOnly
+									? "Favourite games"
+									: "Original games"
 							}
 						>
-							<header className="oa-collection-header">
-								<div>
-									<span className="oa-eyebrow">
-										{favouritesOnly
-											? "Your collection"
-											: "Play with virtual coins"}
-									</span>
-									<h1>
-										{favouritesOnly
-											? "Favourites"
-											: "eat.bet originals"}
-									</h1>
+							<h1>
+								{favouritesOnly ? "Favourites" : "Originals"}
+							</h1>
+							{shown.length ? (
+								<div className="oa-game-list">
+									{shown.map((entry) => (
+										<GameTile
+											key={entry.id}
+											game={entry}
+											selected={preview?.id === entry.id}
+											saved={favourites.includes(
+												entry.id,
+											)}
+											onSave={() => save(entry.id)}
+											onSelect={() =>
+												setSelected(entry.id)
+											}
+										/>
+									))}
 								</div>
-								{!favouritesOnly && (
-									<span className="oa-live-count">
-										<i />{" "}
-										{
-											games.filter(
-												(g) => g.status === "available",
-											).length
-										}{" "}
-										playable
-									</span>
-								)}
-							</header>
-							<div className="oa-grid">
-								{filtered.map((entry) => (
-									<GameTile
-										key={entry.id}
-										game={entry}
-										saved={favourites.includes(entry.id)}
-										onSave={() => save(entry.id)}
-										onLaunch={(e, g) => void play(e, g)}
-									/>
-								))}
-							</div>
-							{favouritesOnly && !favourites.length && (
+							) : (
 								<p className="oa-empty">
-									Save games with the heart on each card to
-									find them here.
+									Save a game with its heart to find it here.{" "}
+									<a href="/" onClick={(e) => link(e, "/")}>
+										Browse originals
+									</a>
 								</p>
 							)}
-						</section>
-					)}
-					{(!favouritesOnly || studios.length > 0) && (
-						<StudioLibrary
-							key={libraryPath}
-							games={studios}
-							onLaunch={(entry) => void openGame(entry)}
-							initialCategory={category?.id}
-							favourites={favourites}
-							onSave={save}
-						/>
-					)}
-				</div>
-				{!browse &&
-					(studio?.status === "available" ? (
-						<ProviderGame
-							key={studio.id}
-							game={{ id: studio.id, name: studio.title }}
-							onClose={returnToLobby}
-						/>
-					) : (
-						<>
-							<a
-								className="oa-back"
-								href={lobbyLocation.current.path}
-								onClick={(e) => {
-									if (useLocalLink(e)) returnToLobby();
-								}}
-							>
-								<ArrowLeft size={16} /> Back to lobby
-							</a>
-							{Player ? (
-								<Player key={game!.id} />
-							) : (
-								<section className="oa-upcoming">
-									<LockKeyhole size={32} />
-									<h1>
-										{studio?.title ||
-											game?.title ||
-											"Game not found"}
-									</h1>
-									<p>
-										{studio
-											? "Catalog only · This title has no on-site demo."
-											: game?.status === "coming_soon"
-												? "Coming soon"
-												: "Choose a game from the lobby."}
-									</p>
-								</section>
+							{DevStudios && (
+								<a
+									className="oa-dev-link"
+									href="/dev/studios"
+									onClick={(e) => link(e, "/dev/studios")}
+								>
+									Development studio demos
+								</a>
 							)}
-						</>
-					))}
+						</section>
+						{preview && <Preview game={preview} play={play} />}
+					</>
+				) : dev && DevStudios ? (
+					<Suspense fallback={<p>Loading…</p>}>
+						<DevStudios
+							path={path}
+							navigate={navigate}
+							onSave={save}
+							favourites={favourites}
+						/>
+					</Suspense>
+				) : (
+					<>
+						<a
+							className="oa-back"
+							href={lastLobby.current}
+							onClick={back}
+						>
+							<ArrowLeft size={16} /> Back to lobby
+						</a>
+						{ActiveGame ? (
+							<ActiveGame key={game?.id} />
+						) : (
+							<section className="oa-not-found">
+								<h1>{game?.title ?? "Game not found"}</h1>
+								<p>
+									{game?.status === "coming_soon"
+										? "Coming soon"
+										: "Choose an original from the lobby."}
+								</p>
+							</section>
+						)}
+					</>
+				)}
 			</main>
-			<footer className="oa-footer">
-				<span>
-					<Gamepad2 size={16} /> eat.bet arcade
-				</span>
-				<span>
-					<i /> Play money only
-				</span>
-			</footer>
-			{panel === "wallet" && <WalletPanel close={() => setPanel(null)} />}
+			{panel === "wallet" && (
+				<WalletPanel
+					close={closePanel}
+					accountName={user?.phone}
+					previousTitle={previous?.title}
+					onResume={() => {
+						if (previous) navigate(previous.route);
+					}}
+					openAccount={() => setPanel(user ? "profile" : "login")}
+				/>
+			)}
 			{(panel === "login" || panel === "register") && (
-				<Account
+				<AuthDialog
 					view={panel}
 					setView={setPanel}
-					user={user}
 					onSession={setUser}
-					onClose={() => setPanel(null)}
-					balanceChanged={() => {}}
+					onClose={closePanel}
 				/>
 			)}
 			{panel === "profile" && user && (
-				<Modal title="My account" close={() => setPanel(null)}>
+				<Modal title="My account" close={closePanel}>
 					<p>{user.phone}</p>
 					<button
 						className="oa-secondary"
@@ -408,10 +416,10 @@ export function Arcade() {
 							try {
 								await api("/auth/logout", {});
 								setUser(null);
-								setPanel(null);
+								closePanel();
 							} catch {
 								setError("Could not log out. Try again.");
-								setPanel(null);
+								closePanel();
 							}
 						}}
 					>

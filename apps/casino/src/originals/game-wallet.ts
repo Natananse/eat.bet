@@ -1,8 +1,7 @@
 import { api } from "../api.js";
 import {
-	maxArcadePayout,
 	normalizeArcadeSettings,
-	verifyArcadeRound,
+	type ArcadeCommitment,
 	type ArcadeGame,
 	type ArcadeRound,
 	type ArcadeSettings,
@@ -10,271 +9,277 @@ import {
 	type DiceSettings,
 	type PlinkoSettings,
 } from "../../shared/arcade-math.mjs";
+import * as old from "./legacy-wallet.ts";
+import { validateClientSeed } from "./legacy-wallet-store.ts";
 import {
-	applyDelta,
-	editWallet,
-	ensurePayoutFits,
-	gameState,
-	prepareReceipt,
-	read,
-	save,
-	validateClientSeed,
-	withLock,
-	type GameHistoryRound,
-	type GameStart,
-	type GameIntent,
+	base,
+	checkRound,
+	ensureWallet,
+	getSnapshot,
+	hasLegacyWork,
+	notifyOtherTabs,
+	pendingFor,
+	publish,
+	reconcile,
+	reloadWallet,
+	rememberReceipt,
+	useLegacyView,
+	withGameLock,
+	walletId,
+	writeSaved,
+	acceptPolledCrash,
+	type Action,
+	type Game,
+	type Pending,
+	type Round,
 } from "./wallet-store.ts";
 
+function block(game: Game) {
+	const view = getSnapshot();
+	return game === "mines" ? view : view[game];
+}
+
+export async function legacyAction<T>(action: () => Promise<T>): Promise<T> {
+	try {
+		return await action();
+	} finally {
+		if (hasLegacyWork()) useLegacyView();
+		else await reloadWallet();
+	}
+}
+
+export async function prepareGameCommitment(
+	game: Game,
+): Promise<ArcadeCommitment> {
+	await ensureWallet();
+	return withGameLock(game, async () => {
+		const current = block(game).commitment;
+		if (getSnapshot().walletVersion === 1) {
+			if (current && (block(game).activeRound || block(game).pending))
+				return current;
+			throw new Error(
+				"Finish your previous round before starting a new one.",
+			);
+		}
+		if (current) {
+			rememberReceipt(game, current);
+			return current;
+		}
+		const path = base + game + "/commit";
+		let receipt: ArcadeCommitment;
+		try {
+			receipt = await api(path, {});
+		} catch (error) {
+			if ((error as { status?: number }).status !== 401) throw error;
+			await reconcile();
+			receipt = await api(path, {});
+		}
+		await reconcile();
+		if (block(game).commitment?.commitmentId !== receipt.commitmentId)
+			throw new Error(
+				"The wallet changed. Review the current seed commitment.",
+			);
+		rememberReceipt(game, receipt);
+		notifyOtherTabs();
+		return receipt;
+	});
+}
+
+function matchingCommand(
+	pending: Pending,
+	action: Action,
+	body: Record<string, unknown>,
+) {
+	const { requestId: _id, ...original } = pending.body;
+	return (
+		pending.action === action &&
+		JSON.stringify(original) === JSON.stringify(body)
+	);
+}
+function matchesWager(round: Round, wager: Record<string, unknown>) {
+	return (
+		round.commitmentId === wager.commitmentId &&
+		round.stakeMinor === wager.stakeMinor &&
+		round.clientSeed === wager.clientSeed &&
+		("mineCount" in round
+			? round.mineCount === wager.mineCount
+			: JSON.stringify(round.settings) === JSON.stringify(wager.settings))
+	);
+}
+
+async function send(game: Game, pending: Pending): Promise<Round> {
+	const { action, body, receipt } = pending;
+	let round: Round & {
+		walletId: string;
+		walletRevision: number;
+		balanceMinor: number;
+	};
+	try {
+		round = await api(base + game + "/" + action, body);
+	} catch (error) {
+		const status = (error as { status?: number }).status;
+		// A definite rejection ends an intent. A timeout or lost response keeps the request ID for a safe replay.
+		if (status && [400, 401, 403, 404, 409, 410, 422].includes(status)) {
+			writeSaved("intent." + game, null, pending.walletId);
+			publish();
+			await reconcile();
+			notifyOtherTabs();
+			const final = block(game).history.find((entry) =>
+				action === "start"
+					? matchesWager(entry, body)
+					: entry.roundId === body.roundId,
+			);
+			if (final) return final;
+		}
+		throw error;
+	}
+	if (
+		action === "start"
+			? !matchesWager(round, body)
+			: round.roundId !== body.roundId
+	)
+		throw new Error("The server response did not match the saved command.");
+	if (
+		round.walletId !== pending.walletId ||
+		!Number.isSafeInteger(round.walletRevision) ||
+		!Number.isSafeInteger(round.balanceMinor) ||
+		round.balanceMinor < 0
+	)
+		throw new Error(
+			"The reply did not match the wallet that placed the wager.",
+		);
+	await checkRound(game, round, receipt, pending.walletId);
+	await reconcile();
+	writeSaved("intent." + game, null, pending.walletId);
+	publish();
+	notifyOtherTabs();
+	if (walletId() !== pending.walletId)
+		throw new Error("The previous wallet changed during this request.");
+	const state = block(game);
+	return state.activeRound?.roundId === round.roundId
+		? state.activeRound
+		: (state.history.find((entry) => entry.roundId === round.roundId) ??
+				round);
+}
+
+export async function command(
+	game: Game,
+	action: Action,
+	body: Record<string, unknown>,
+): Promise<Round> {
+	await ensureWallet();
+	if (getSnapshot().walletVersion === 1)
+		throw new Error(
+			"Finish your previous round before starting a new one.",
+		);
+	return withGameLock(game, async () => {
+		const pending = pendingFor(game);
+		if (pending) {
+			if (!matchingCommand(pending, action, body))
+				throw new Error(
+					"Retry the saved request before making another move.",
+				);
+			return send(game, pending);
+		}
+		const state = block(game);
+		if (action === "start") {
+			const done = state.history.find((entry) =>
+				matchesWager(entry, body),
+			);
+			if (done) return done;
+			if (state.activeRound && matchesWager(state.activeRound, body))
+				return state.activeRound;
+			if (state.activeRound)
+				throw new Error(
+					"Finish the current round before starting another.",
+				);
+		} else {
+			const done = state.history.find(
+				(entry) => entry.roundId === body.roundId,
+			);
+			if (done) return done;
+			if (
+				!state.activeRound ||
+				state.activeRound.roundId !== body.roundId
+			)
+				throw new Error("Start a round first.");
+			if (
+				action === "reveal" &&
+				"revealed" in state.activeRound &&
+				state.activeRound.revealed.includes(body.tile as number)
+			)
+				return state.activeRound;
+		}
+		const receipt = state.commitment;
+		if (
+			!receipt ||
+			(action === "start" && receipt.commitmentId !== body.commitmentId)
+		)
+			throw new Error(
+				"Review the current seed commitment before starting.",
+			);
+		rememberReceipt(game, receipt);
+		const intent = {
+			walletId: walletId(),
+			action,
+			body: { ...body, requestId: crypto.randomUUID() },
+			receipt,
+		};
+		writeSaved("intent." + game, intent);
+		publish();
+		return send(game, intent);
+	});
+}
+export async function recover(game: Game): Promise<Round | null> {
+	await ensureWallet();
+	if (getSnapshot().walletVersion === 1) {
+		return legacyAction(() =>
+			game === "mines"
+				? (old.resumeRound() as Promise<Round | null>)
+				: old.resumeGame(game),
+		);
+	}
+	return withGameLock(game, async () => {
+		const saved = pendingFor(game);
+		if (saved) return send(game, saved);
+		const current = block(game).activeRound;
+		if (game === "crash" && current) return refreshCrash(current.roundId);
+		return current;
+	});
+}
+
+export function minorStake(coins: number) {
+	if (
+		!Number.isSafeInteger(coins) ||
+		coins < 1 ||
+		!Number.isSafeInteger(coins * 100)
+	)
+		throw new Error("Choose a positive whole-coin wager.");
+	return coins * 100;
+}
 interface BetInput {
 	betCoins: number;
 	clientSeed: string;
 	commitmentId: string;
 }
-const base = (game: ArcadeGame) => "/originals/" + game + "/";
-export const prepareGameCommitment = (game: ArcadeGame) => prepareReceipt(game);
-
-function storedRound<G extends ArcadeGame>(
-	entry: GameHistoryRound<G>,
-): ArcadeRound<G> {
-	const { commitment, finishedAt, ...round } = entry;
-	return round as ArcadeRound<G>;
-}
-
-function sameBet<G extends ArcadeGame>(
-	a: {
-		stakeMinor: number;
-		clientSeed: string;
-		commitmentId: string;
-		settings: ArcadeSettings<G>;
-	},
-	b: {
-		stakeMinor: number;
-		clientSeed: string;
-		commitmentId: string;
-		settings: ArcadeSettings<G>;
-	},
-): boolean {
-	return (
-		a.stakeMinor === b.stakeMinor &&
-		a.clientSeed === b.clientSeed &&
-		a.commitmentId === b.commitmentId &&
-		JSON.stringify(a.settings) === JSON.stringify(b.settings)
-	);
-}
-
-async function accept<G extends ArcadeGame>(
-	game: G,
-	round: ArcadeRound<G>,
-	intent?: GameIntent<G>,
-): Promise<ArcadeRound<G>> {
-	const block = gameState(read(), game);
-	const receipt = block.commitment;
-	const previous = block.activeRound;
-	const wager = intent?.kind === "start" ? intent : previous;
-	if (!intent || block.pending?.requestId !== intent.requestId) {
-		const completed = block.history.find(
-			(item) => item.roundId === round?.roundId,
-		);
-		if (completed) return storedRound(completed);
-	}
-	if (
-		!receipt ||
-		!round ||
-		round.game !== game ||
-		typeof round.roundId !== "string" ||
-		!round.roundId ||
-		round.serverSeedHash !== receipt.serverSeedHash ||
-		round.nonce !== receipt.nonce ||
-		round.commitmentId !== receipt.commitmentId ||
-		!Number.isSafeInteger(round.serverNow) ||
-		!Number.isSafeInteger(round.startedAt) ||
-		round.serverNow < round.startedAt ||
-		!wager ||
-		!sameBet(wager, round) ||
-		(previous &&
-			(previous.roundId !== round.roundId ||
-				previous.startedAt !== round.startedAt)) ||
-		(intent?.kind === "cashout" && intent.roundId !== round.roundId)
-	)
-		throw new Error("The server response did not match the saved round.");
-	const active = round.status === "active";
-	if (
-		active &&
-		(game !== "crash" ||
-			round.serverSeed !== undefined ||
-			round.result !== undefined)
-	)
-		throw new Error("The server returned an invalid live round.");
-	if (!active && !(await verifyArcadeRound(round as ArcadeRound, receipt)))
-		throw new Error(
-			"The round proof did not verify. Your wager is saved for retry.",
-		);
-	return editWallet((state) => {
-		const latest = gameState(state, game);
-		const finished = latest.history.find(
-			(item) => item.roundId === round.roundId,
-		);
-		if (finished) return storedRound(finished);
-		if (
-			intent
-				? latest.pending?.requestId !== intent.requestId
-				: latest.activeRound?.roundId !== round.roundId
-		)
-			throw new Error("This game request has already changed.");
-		if (active) {
-			// A delayed poll cannot rewind the server clock or clear a cashout being sent.
-			if (
-				!latest.activeRound ||
-				round.serverNow >= latest.activeRound.serverNow
-			) {
-				latest.activeRound = round;
-				latest.receivedAt = Date.now();
-			}
-			if (intent) latest.pending = null;
-		} else {
-			state.balanceMinor = applyDelta(
-				state.balanceMinor,
-				round.payoutMinor,
-			);
-			latest.history = [
-				{
-					...round,
-					commitment: receipt,
-					finishedAt: new Date(
-						round.settledAt ?? round.serverNow,
-					).toISOString(),
-				},
-				...latest.history,
-			].slice(0, 10);
-			latest.activeRound = null;
-			latest.pending = null;
-			latest.commitment = null;
-			latest.receivedAt = Date.now();
-		}
-		save(state);
-		return active ? latest.activeRound! : round;
-	});
-}
-
-async function send<G extends ArcadeGame>(
-	game: G,
-	intent: GameIntent<G>,
-): Promise<ArcadeRound<G>> {
-	const body =
-		intent.kind === "start"
-			? {
-					requestId: intent.requestId,
-					commitmentId: intent.commitmentId,
-					stakeMinor: intent.stakeMinor,
-					clientSeed: intent.clientSeed,
-					settings: intent.settings,
-				}
-			: { requestId: intent.requestId, roundId: intent.roundId };
-	let round: ArcadeRound<G>;
-	try {
-		round = await api(base(game) + intent.kind, body);
-	} catch (error) {
-		const code = (error as { status?: number }).status;
-		if (intent.kind === "cashout" && code === 409) {
-			round = await api(
-				base(game) + "round/" + encodeURIComponent(intent.roundId),
-			);
-			return accept(game, round, intent);
-		}
-		if (
-			intent.kind === "start" &&
-			code &&
-			[400, 404, 409, 410, 422].includes(code)
-		) {
-			await editWallet((state) => {
-				const block = gameState(state, game);
-				if (block.pending?.requestId !== intent.requestId) return;
-				state.balanceMinor = applyDelta(
-					state.balanceMinor,
-					intent.stakeMinor,
-				);
-				block.pending = null;
-				block.commitment = null;
-				save(state);
-			});
-		}
-		throw error;
-	}
-	return accept(game, round, intent);
-}
-
-function start<G extends ArcadeGame>(
+async function start<G extends ArcadeGame>(
 	game: G,
 	input: BetInput,
 	options: ArcadeSettings<G>,
-): Promise<ArcadeRound<G>> {
-	return withLock(game, async () => {
-		const { betCoins, commitmentId, clientSeed } = input;
-		validateClientSeed(clientSeed);
-		const stakeMinor = betCoins * 100;
-		if (
-			!Number.isSafeInteger(betCoins) ||
-			betCoins <= 0 ||
-			!Number.isSafeInteger(stakeMinor)
-		)
-			throw new Error("Choose a positive whole-coin wager.");
-		const settings = normalizeArcadeSettings(game, options);
-		maxArcadePayout(game, settings, stakeMinor);
-		const previous = gameState(read(), game);
-		const resumingFlight =
-			game === "crash" &&
-			Boolean(previous.activeRound || previous.pending);
-		const next = await editWallet((state) => {
-			const block = gameState(state, game);
-			const wager = { commitmentId, clientSeed, settings, stakeMinor };
-			const done = block.history.find((entry) => sameBet(entry, wager));
-			if (done) return storedRound(done);
-			if (
-				!block.commitment ||
-				block.commitment.commitmentId !== commitmentId
-			)
-				throw new Error(
-					"Review the current seed commitment before starting.",
-				);
-			if (block.pending) {
-				if (
-					block.pending.kind === "start" &&
-					sameBet(block.pending, wager)
-				)
-					return block.pending;
-				throw new Error(
-					"Retry the saved request before starting another round.",
-				);
-			}
-			if (block.activeRound) {
-				if (sameBet(block.activeRound, wager)) return block.activeRound;
-				throw new Error(
-					"Finish the current round before starting another.",
-				);
-			}
-			const command: GameStart<G> = {
-				...wager,
-				kind: "start",
-				game,
-				requestId: crypto.randomUUID(),
-			};
-			state.balanceMinor = applyDelta(state.balanceMinor, -stakeMinor);
-			block.pending = command;
-			ensurePayoutFits(state);
-			save(state);
-			return command;
-		});
-		const round = "kind" in next ? await send(game, next) : next;
-		if (resumingFlight && round.status === "active") {
-			const current: ArcadeRound<G> = await api(
-				base(game) + "round/" + encodeURIComponent(round.roundId),
-			);
-			return accept(game, current);
-		}
-		return round;
-	});
+) {
+	validateClientSeed(input.clientSeed);
+	const settings = normalizeArcadeSettings(game, options);
+	return (await command(game, "start", {
+		commitmentId: input.commitmentId,
+		clientSeed: input.clientSeed,
+		stakeMinor: minorStake(input.betCoins),
+		settings,
+	})) as ArcadeRound<G>;
 }
-
+export const playDice = (input: BetInput & DiceSettings) =>
+	start("dice", input, { direction: input.direction, target: input.target });
+export const playPlinko = (input: BetInput & PlinkoSettings) =>
+	start("plinko", input, { risk: input.risk });
 export const startCrash = (input: BetInput & CrashSettings) =>
 	start(
 		"crash",
@@ -283,79 +288,42 @@ export const startCrash = (input: BetInput & CrashSettings) =>
 			? {}
 			: { autoCashout: input.autoCashout },
 	);
-export const playDice = (input: BetInput & DiceSettings) =>
-	start("dice", input, { direction: input.direction, target: input.target });
-export const playPlinko = (input: BetInput & PlinkoSettings) =>
-	start("plinko", input, { risk: input.risk });
+export const resumeGame = <G extends ArcadeGame>(game: G) =>
+	recover(game) as Promise<ArcadeRound<G> | null>;
 
-const crashPolls = new Map<string, Promise<ArcadeRound<"crash"> | null>>();
-export function refreshCrash(
+const polls = new Map<string, Promise<ArcadeRound<"crash"> | null>>();
+export async function refreshCrash(
 	roundId?: string,
 ): Promise<ArcadeRound<"crash"> | null> {
-	const block = read().games.crash;
-	const id = roundId ?? block.activeRound?.roundId;
-	if (!id) return Promise.resolve(null);
-	if (id !== block.activeRound?.roundId)
-		return Promise.resolve(
-			block.history.find((r) => r.roundId === id) ?? null,
-		);
-	const existing = crashPolls.get(id);
-	if (existing) return existing;
-	const poll = (async () => {
-		const round = await api(
-			base("crash") + "round/" + encodeURIComponent(id),
-		);
-		const latest = read().games.crash;
-		if (latest.activeRound?.roundId !== id)
-			return latest.history.find((r) => r.roundId === id) ?? null;
-		return accept("crash", round);
-	})().finally(() => crashPolls.delete(id));
-	crashPolls.set(id, poll);
-	return poll;
+	await ensureWallet();
+	if (getSnapshot().walletVersion === 1)
+		return legacyAction(() => old.refreshCrash(roundId));
+	const state = getSnapshot().crash;
+	const id = roundId ?? state.activeRound?.roundId;
+	if (!id) return null;
+	if (state.activeRound?.roundId !== id)
+		return state.history.find((entry) => entry.roundId === id) ?? null;
+	const previous = polls.get(id);
+	if (previous) return previous;
+	const request = (async () => {
+		const round = await api(base + "crash/round/" + encodeURIComponent(id));
+		await acceptPolledCrash(round);
+		return getSnapshot().crash.activeRound?.roundId === id
+			? getSnapshot().crash.activeRound
+			: (getSnapshot().crash.history.find(
+					(entry) => entry.roundId === id,
+				) ?? null);
+	})().finally(() => polls.delete(id));
+	polls.set(id, request);
+	return request;
 }
-
-export function cashOutCrash(roundId: string): Promise<ArcadeRound<"crash">> {
-	return withLock("crash", async () => {
-		const next = await editWallet((state) => {
-			const block = state.games.crash;
-			const completed = block.history.find(
-				(item) => item.roundId === roundId,
-			);
-			if (completed) return storedRound(completed);
-			if (!block.activeRound || block.activeRound.roundId !== roundId)
-				throw new Error("Start a Crash round first.");
-			if (block.pending) {
-				if (
-					block.pending.kind === "cashout" &&
-					block.pending.roundId === roundId
-				)
-					return block.pending;
-				throw new Error("Retry the saved request before cashing out.");
-			}
-			const command = {
-				kind: "cashout" as const,
-				roundId,
-				requestId: crypto.randomUUID(),
-			};
-			block.pending = command;
-			save(state);
-			return command;
-		});
-		return "kind" in next ? send("crash", next) : next;
-	});
-}
-
-export function resumeGame<G extends ArcadeGame>(
-	game: G,
-): Promise<ArcadeRound<G> | null>;
-export function resumeGame(game: ArcadeGame): Promise<ArcadeRound | null> {
-	return withLock(game, async () => {
-		const block = gameState(read(), game);
-		const round = block.pending
-			? await send(game, block.pending)
-			: block.activeRound;
-		return round?.game === "crash" && round.status === "active"
-			? refreshCrash(round.roundId)
-			: round;
-	});
+export async function cashOutCrash(
+	roundId: string,
+): Promise<ArcadeRound<"crash">> {
+	await ensureWallet();
+	if (getSnapshot().walletVersion === 1)
+		return legacyAction(() => old.cashOutCrash(roundId));
+	return (await command("crash", "cashout", {
+		roundId,
+	})) as ArcadeRound<"crash">;
 }

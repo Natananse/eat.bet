@@ -1,3 +1,4 @@
+import { transaction } from "./sqlite-transaction.mjs";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { fairBlockMessage } from "../shared/fair-rng.mjs";
 import {
@@ -41,18 +42,6 @@ function scope(token, game) {
 	if (typeof token !== "string" || !/^[a-zA-Z0-9_-]{32,128}$/.test(token))
 		throw fail(401, "Start a guest game session first.");
 	return hash(token);
-}
-
-function transaction(db, run) {
-	db.exec("BEGIN IMMEDIATE");
-	try {
-		const result = run();
-		db.exec("COMMIT");
-		return result;
-	} catch (error) {
-		db.exec("ROLLBACK");
-		throw error;
-	}
 }
 
 function receipt(row) {

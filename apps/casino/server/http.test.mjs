@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { commitMines } from "./original-mines.mjs";
+import { topUp } from "./ledger.mjs";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
@@ -101,68 +104,65 @@ test("Ethiopian national and international numbers reach the same account", asyn
 	assert.equal(user.phone, "+251912345678");
 
 	for (const phone of ["912345678", "+251 912 345 678"]) {
-		const login = await request("/auth/login", { body: credentials(phone) });
+		const login = await request("/auth/login", {
+			body: credentials(phone),
+		});
 		assert.equal(login.status, 200);
 		assert.deepEqual(login.data.user, user);
 	}
-	const duplicate = await request("/auth/register", { body: credentials("912-345-678") });
+	const duplicate = await request("/auth/register", {
+		body: credentials("912-345-678"),
+	});
 	assert.equal(duplicate.status, 409);
 
 	const second = await register(request, "+251712345678");
-	const localLogin = await request("/auth/login", { body: credentials("0712345678") });
+	const localLogin = await request("/auth/login", {
+		body: credentials("0712345678"),
+	});
 	assert.deepEqual(localLogin.data.user, second.user);
 
 	for (const phone of ["+251", "09123", "09123456789", "91234abcd"]) {
-		const invalid = await request("/auth/register", { body: credentials(phone) });
+		const invalid = await request("/auth/register", {
+			body: credentials(phone),
+		});
 		assert.equal(invalid.status, 400);
 	}
 });
 
-test("wallet writes require a same-origin browser request and an idempotency key", async (t) => {
-	const { request, origin } = await app(t);
+test("the arcade exposes no deposit or withdrawal operations", async (t) => {
+	const { request } = await app(t);
 	const { cookie } = await register(request, "+12025550115");
-	const opts = { cookie, key: "fund-12345", body: { amount: 600 } };
-	for (const otherOrigin of [
-		"https://other.example",
-		"null",
-		origin.replace("http:", "https:"),
-	]) {
-		const denied = await request("/wallet/deposit", {
-			...opts,
-			headers: { Origin: otherOrigin },
-		});
-		assert.equal(denied.status, 403);
+	for (const path of ["/wallet/deposit", "/wallet/withdraw"]) {
+		for (const session of [cookie, undefined]) {
+			assert.equal(
+				(
+					await request(path, {
+						cookie: session,
+						key: "request-123",
+						body: { amount: 600 },
+					})
+				).status,
+				410,
+			);
+		}
+		assert.equal(
+			(
+				await request(path, {
+					cookie,
+					body: { amount: 600 },
+					headers: { Origin: "https://other.example" },
+				})
+			).status,
+			403,
+		);
 	}
-	assert.equal(
-		(await request("/wallet/deposit", { ...opts, key: undefined })).status,
-		400,
-	);
-	assert.equal((await request("/wallet", { cookie })).data.balance, 0);
-	const funds = await request("/wallet/deposit", opts);
-	assert.equal(funds.status, 200);
-	assert.deepEqual((await request("/wallet/deposit", opts)).data, funds.data);
-	const over = await request("/wallet/withdraw", {
-		cookie,
-		key: "withdraw-over-01",
-		body: { amount: 601 },
-	});
-	assert.equal(over.status, 409);
-	assert.equal(over.data.code, "insufficient_funds");
-	const redemption = await request("/wallet/withdraw", {
-		cookie,
-		key: "withdraw-01",
-		body: { amount: 100 },
-	});
-	assert.equal(redemption.status, 200);
-	assert.equal(redemption.data.balanceMinor, 500);
 	const wallet = await request("/wallet", { cookie });
-	assert.equal(wallet.data.balance, 500);
-	assert.equal(wallet.data.entries.length, 2);
-	assert.equal(wallet.data.entries[0].amount, -100);
+	assert.equal(wallet.data.balance, 0);
+	assert.deepEqual(wallet.data.entries, []);
 });
 
 test("wagers settle once and account histories stay isolated", async (t) => {
-	const { request } = await app(t);
+	const { request, db } = await app(t);
 	const first = await register(request, "+12025550116");
 	const second = await register(request, "+12025550117");
 	const ruleResponse = await request("/rules");
@@ -178,10 +178,10 @@ test("wagers settle once and account histories stay isolated", async (t) => {
 			numbers: [1, 4, 5],
 		},
 	};
-	await request("/wallet/deposit", {
-		cookie: first.cookie,
-		key: "topup-12345",
-		body: { amount: 200 },
+	// Existing signed-in Keno players can spend previously issued test credits.
+	topUp(db, first.user.id, {
+		amountMinor: 200,
+		requestId: "legacy-opening-fixture",
 	});
 	const result = await request("/bets", options);
 	assert.equal(result.status, 200);
@@ -235,4 +235,163 @@ test("a failed first session rolls back account creation", async (t) => {
 	);
 	db.exec("DROP TRIGGER fail_session");
 	assert.equal((await request("/auth/register", { body })).status, 200);
+});
+
+test("one guest cookie funds all four original games, with tenant and legacy boundaries", async (t) => {
+	const { request, db } = await app(t);
+	const base = "/v2/originals";
+	const wallet = base + "/wallet";
+	const cross = await request(wallet, {
+		headers: { Origin: "https://other.example" },
+	});
+	assert.equal(cross.status, 403);
+	assert.equal(cross.headers.get("set-cookie"), null);
+	const opened = await request(wallet);
+	assert.equal(opened.status, 200);
+	assert.equal(opened.data.balanceMinor, 100000);
+	const setCookie = opened.headers.get("set-cookie");
+	assert.match(
+		setCookie,
+		/^eatbet_guest_v2=[\w-]{43}; Path=\/api\/v2\/originals; HttpOnly; SameSite=Strict/,
+	);
+	const cookie = setCookie.split(";")[0];
+	assert.equal(
+		(await request(wallet, { cookie })).headers.get("set-cookie"),
+		null,
+	);
+	assert.equal(
+		(await request(base + "/mines/commit", { body: {} })).status,
+		401,
+	);
+	const commits = {};
+	for (const game of ["mines", "crash", "dice", "plinko"]) {
+		const res = await request(base + "/" + game + "/commit", {
+			cookie,
+			body: {},
+		});
+		assert.equal(res.status, 200);
+		assert.deepEqual(Object.keys(res.data).sort(), [
+			"commitmentId",
+			"nonce",
+			"serverSeedHash",
+		]);
+		commits[game] = res.data;
+	}
+	const outsider = (await request(wallet)).headers
+		.get("set-cookie")
+		.split(";")[0];
+	const params = {
+		commitmentId: commits.mines.commitmentId,
+		clientSeed: "browser",
+		stakeMinor: 500,
+		mineCount: 3,
+		requestId: "start",
+	};
+	assert.equal(
+		(
+			await request(base + "/mines/start", {
+				cookie: outsider,
+				body: params,
+			})
+		).status,
+		404,
+	);
+	const started = await request(base + "/mines/start", {
+		cookie,
+		body: params,
+	});
+	assert.equal(started.status, 200);
+	assert.equal(started.data.balanceMinor, 99500);
+	assert.match(opened.data.walletId, /^[a-f0-9]{64}$/);
+	assert.equal(started.data.walletId, opened.data.walletId);
+	assert.notEqual(
+		(await request(wallet, { cookie: outsider })).data.walletId,
+		opened.data.walletId,
+	);
+	const roundId = started.data.roundId;
+	assert.equal(
+		(await request(base + "/mines/round/" + roundId, { cookie: outsider }))
+			.status,
+		404,
+	);
+	assert.equal(
+		(await request(wallet, { cookie: outsider })).data.balanceMinor,
+		100000,
+	);
+	const hydrated = (await request(wallet, { cookie })).data;
+	assert.deepEqual(hydrated.games.mines.commitment, commits.mines);
+	assert.equal(hydrated.games.mines.activeRound.roundId, roundId);
+	assert.equal(hydrated.games.mines.activeRound.serverSeed, undefined);
+	assert.deepEqual(hydrated.games.crash.commitment, commits.crash);
+	assert.equal(
+		(
+			await request(wallet + "/reset", {
+				cookie,
+				body: { requestId: "r", balanceMinor: 500000 },
+			})
+		).status,
+		400,
+	);
+	assert.equal(
+		(await request(wallet + "/reset", { cookie, body: { requestId: "r" } }))
+			.status,
+		409,
+	);
+	assert.equal((await request("/wallet", { cookie })).status, 401);
+	const raw = cookie.split("=")[1];
+	const retired = "/originals/mines";
+	assert.equal(
+		(await request(retired + "/commit", { body: {} })).status,
+		410,
+	);
+	assert.equal(
+		(await request("/originals/dice/commit", { body: {} })).status,
+		410,
+	);
+	assert.equal(
+		(
+			await request(retired + "/round/" + roundId, {
+				cookie: "eatbet_arcade=" + raw,
+			})
+		).status,
+		404,
+	);
+	const legacyToken = randomBytes(32).toString("base64url");
+	const legacyReceipt = commitMines(db, legacyToken);
+	const legacyCookie = "eatbet_arcade=" + legacyToken;
+	const legacy = await request(retired + "/start", {
+		cookie: legacyCookie,
+		body: { ...params, commitmentId: legacyReceipt.commitmentId },
+	});
+	assert.equal(legacy.status, 200);
+	assert.equal(
+		(
+			await request(retired + "/reveal", {
+				cookie: legacyCookie,
+				body: {
+					roundId: legacy.data.roundId,
+					requestId: "tile-1",
+					tile: 0,
+				},
+			})
+		).status,
+		200,
+	);
+	assert.equal(
+		(
+			await request(base + "/mines/round/" + legacy.data.roundId, {
+				cookie,
+			})
+		).status,
+		404,
+	);
+	assert.equal((await request(wallet, { cookie })).data.balanceMinor, 99500);
+	assert.notEqual(
+		(
+			await request(wallet, { cookie: "eatbet_guest_v2=" + legacyToken })
+		).headers
+			.get("set-cookie")
+			.split(";")[0],
+		"eatbet_guest_v2=" + legacyToken,
+	);
 });
