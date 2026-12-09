@@ -21,6 +21,15 @@ import {
 } from "./ledger.mjs";
 
 import { sendCatalogArtwork } from "./artwork.mjs";
+import {
+	initOriginalMines,
+	commitMines,
+	startMines,
+	revealMines,
+	cashoutMines,
+	getMinesRound,
+} from "./original-mines.mjs";
+import { initArcadeRounds, commitArcade, startArcade, getArcadeRound, cashoutArcade } from "./arcade-rounds.mjs";
 
 const deriveKey = promisify(scrypt);
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -82,6 +91,8 @@ export function openDatabase(
     CREATE INDEX IF NOT EXISTS session_expiry ON player_sessions(expires_at);
   `);
 	initLedger(db);
+	initOriginalMines(db);
+	initArcadeRounds(db);
 	return db;
 }
 
@@ -143,7 +154,12 @@ export function createApi(db) {
 		const path = (req.url || "").split("?")[0];
 		if (!path.startsWith("/api/")) return next?.();
 		const artworkPrefix = "/api/catalog/art/";
-		if (path.startsWith(artworkPrefix)) return sendCatalogArtwork(req, res, path.slice(artworkPrefix.length));
+		if (path.startsWith(artworkPrefix))
+			return sendCatalogArtwork(
+				req,
+				res,
+				path.slice(artworkPrefix.length),
+			);
 		try {
 			const method = req.method;
 			const secure = Boolean(
@@ -158,6 +174,64 @@ export function createApi(db) {
 							`${secure ? "https" : "http"}://${req.headers.host}`))
 			) {
 				throw problem(403, "Request origin is not allowed.");
+			}
+			if (path.startsWith("/api/originals/mines/")) {
+				const action = path.slice("/api/originals/mines/".length);
+				let owner = req.headers.cookie?.match(
+					/(?:^|;\s*)eatbet_arcade=([\w-]{43})(?:;|$)/,
+				)?.[1];
+				if (method === "POST" && action === "commit") {
+					await jsonBody(req);
+					if (!owner) owner = randomBytes(32).toString("base64url");
+					// This guest session owns the secret seed on the server, independent of login.
+					res.setHeader(
+						"Set-Cookie",
+						`eatbet_arcade=${owner}; Path=/api/originals/mines; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? "; Secure" : ""}`,
+					);
+					return send(res, 200, commitMines(db, owner));
+				}
+				if (!owner)
+					throw problem(
+						401,
+						"Request a seed commitment to start a Mines session.",
+					);
+				if (method === "GET" && action.startsWith("round/"))
+					return send(
+						res,
+						200,
+						getMinesRound(db, owner, action.slice(6)),
+					);
+				const commands = {
+					start: startMines,
+					reveal: revealMines,
+					cashout: cashoutMines,
+				};
+				if (method === "POST" && Object.hasOwn(commands, action))
+					return send(
+						res,
+						200,
+						commands[action](db, owner, await jsonBody(req)),
+					);
+				throw problem(404, "This Mines action does not exist.");
+			}
+			const arcade = path.match(/^\/api\/originals\/(crash|dice|plinko)\/(commit|start|cashout|round\/[^/]+)$/);
+			if (arcade) {
+				const [, game, action] = arcade;
+				let owner = req.headers.cookie?.match(/(?:^|;\s*)eatbet_originals=([\w-]{43})(?:;|$)/)?.[1];
+				if (method === "POST" && action === "commit") {
+					await jsonBody(req);
+					owner ??= randomBytes(32).toString("base64url");
+					res.setHeader("Set-Cookie", `eatbet_originals=${owner}; Path=/api/originals; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? "; Secure" : ""}`);
+					return send(res, 200, commitArcade(db, owner, game));
+				}
+				if (!owner) throw problem(401, "Request a game commitment before playing.");
+				if (method === "GET" && action.startsWith("round/"))
+					return send(res, 200, getArcadeRound(db, owner, game, action.slice(6)));
+				if (method === "POST" && action === "start")
+					return send(res, 200, startArcade(db, owner, game, await jsonBody(req)));
+				if (method === "POST" && action === "cashout" && game === "crash")
+					return send(res, 200, cashoutArcade(db, owner, game, await jsonBody(req)));
+				throw problem(404, "Unknown game action.");
 			}
 			const token = req.headers.cookie?.match(
 				/(?:^|;\s*)eatbet_session=([\w-]{43})(?:;|$)/,

@@ -37,7 +37,7 @@ import { api } from "./api.js";
 
 import CatalogCard from "./CatalogCard.jsx";
 import ProviderGame from "./ProviderGame.jsx";
-import { getProviderOffers } from "./provider-offers.js";
+import { getDemoPlayers } from "./provider-offers.js";
 import {
 	categories,
 	categoryBySlug,
@@ -68,6 +68,11 @@ const credits = (v) =>
 		maximumFractionDigits: 2,
 	});
 const favKey = "eatbet.favourites.v1";
+
+function playerFromHistory() {
+	const game = resolveGame(history.state?.playerId);
+	return game && getDemoPlayers(game).primary ? game : null;
+}
 
 function Brand() {
 	return (
@@ -135,8 +140,7 @@ function Info({ view, close }) {
 						<p>
 							eat.bet is a local 21+ game catalog. The five Keno
 							titles also offer an independent test-credit draw.
-							Other titles list their provider and available game
-							links.
+							Open Free demos to find games you can play here.
 						</p>
 						<p>
 							Test credits have no cash value. Adding or
@@ -178,7 +182,7 @@ export function App() {
 	const [account, setAccount] = useState(null);
 	const [info, setInfo] = useState(null);
 	const [game, setGame] = useState(null);
-	const [providerGame, setProviderGame] = useState(null);
+	const [providerGame, setProviderGame] = useState(playerFromHistory);
 	const [error, setError] = useState("");
 	const scrollRef = useRef(null);
 	const [arrows, setArrows] = useState([false, false]);
@@ -187,6 +191,7 @@ export function App() {
 		walletReturn = useRef(null),
 		opener = useRef(null);
 	const activeUser = useRef(null);
+	const playerOpener = useRef(null);
 	const search = useRef(null);
 	const refreshWallet = useCallback(async () => {
 		const id = activeUser.current?.id;
@@ -226,16 +231,30 @@ export function App() {
 	}, [session]);
 	useEffect(() => {
 		const h = () => {
-			setSlug(categoryFromUrl());
-			setQuery("");
-			setPageLimit(pageSize);
+			const next = categoryFromUrl();
+			setProviderGame(playerFromHistory());
+			if (next !== slug) {
+				playerOpener.current = null;
+				setSlug(next);
+				setQuery("");
+				setPageLimit(pageSize);
+			}
 		};
 		window.addEventListener("popstate", h);
 		return () => window.removeEventListener("popstate", h);
-	}, []);
+	}, [slug]);
 	const go = (next) => {
-		if (location.pathname !== categoryPath(next))
+		playerOpener.current = null;
+		if (history.state?.playerId) {
+			if (next === slug) {
+				history.back();
+				return;
+			}
+			history.replaceState({}, "", categoryPath(next));
+		} else if (location.pathname !== categoryPath(next)) {
 			history.pushState({}, "", categoryPath(next));
+		}
+		setProviderGame(null);
 		setPageLimit(pageSize);
 		setSlug(next);
 		setQuery("");
@@ -269,8 +288,17 @@ export function App() {
 			opener.current?.focus({ preventScroll: true });
 	}, [account, game, providerGame, info]);
 	useEffect(() => {
-		document.title = categoryBySlug.get(slug).title + " | eat.bet";
-	}, [slug]);
+		document.title =
+			(providerGame?.name || categoryBySlug.get(slug).title) +
+			" | eat.bet";
+	}, [slug, providerGame]);
+	useEffect(() => {
+		if (!providerGame && playerOpener.current?.isConnected) {
+			playerOpener.current.focus({ preventScroll: true });
+			playerOpener.current.scrollIntoView({ block: "nearest" });
+			playerOpener.current = null;
+		}
+	}, [providerGame]);
 	const remember = (event) => {
 		if (event?.currentTarget) opener.current = event.currentTarget;
 	};
@@ -283,9 +311,16 @@ export function App() {
 	};
 	const selectGame = (g, event) => {
 		remember(event);
-		const { offer, embed } = getProviderOffers(g);
-		if (!g.kenoId || embed || offer?.kind === "demo") setProviderGame(g);
-		else playLocal(g);
+		if (g.kenoId) return playLocal(g);
+		if (getDemoPlayers(g).primary) {
+			playerOpener.current = event.currentTarget;
+			history.pushState({ playerId: g.id }, "");
+			setProviderGame(g);
+		}
+	};
+	const closePlayer = () => {
+		setProviderGame(null);
+		if (history.state?.playerId) history.back();
 	};
 	const showWallet = (event) => {
 		remember(event);
@@ -474,7 +509,16 @@ export function App() {
 						)}
 					</div>
 				</header>
-				<main>
+				{providerGame && (
+					<main>
+						<ProviderGame
+							key={providerGame.id}
+							game={providerGame}
+							onClose={closePlayer}
+						/>
+					</main>
+				)}
+				<main hidden={Boolean(providerGame)}>
 					<div className="search-line">
 						<label>
 							<Search size={20} />
@@ -696,17 +740,6 @@ export function App() {
 					onSession={updateSession}
 					onClose={closeAccount}
 					balanceChanged={refreshWallet}
-				/>
-			)}
-			{providerGame && (
-				<ProviderGame
-					game={providerGame}
-					onClose={() => setProviderGame(null)}
-					onLocalPlay={
-						providerGame.kenoId
-							? () => playLocal(providerGame)
-							: undefined
-					}
 				/>
 			)}
 			{game?.kenoId && (

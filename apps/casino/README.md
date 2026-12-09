@@ -1,33 +1,36 @@
-# eat.bet
+# eat.bet original arcade
 
-The lobby at `/` includes games from PlayCassa’s public categories and global search. Open **Free demos** for games with a published demo or an eat.bet test-credit draw. Each card identifies its source provider. Duplicate names retain separate source IDs, covers and launch options.
+The lobby combines the public Cassa catalog with four playable originals at `/games/mines`, `/games/crash`, `/games/dice` and `/games/plinko`. Guests start with 1,000 virtual coins in this browser. The studio catalog preserves the source IDs, titles, provider labels and all 15 public categories. “Playable” lists titles with an embedded demo. Other studio titles display “Catalog only”.
 
-## Run locally
+## Local preview
 
-Use Node 22.13 or later. From this directory run the following commands.
+Use Node 22.13 or later. Run `npm ci`, `npm run build`, then `npm start` for the local app on port 4173. Development uses `npm run dev`. The Node server and the Vite development middleware both implement the originals API. Gameplay requires one of those backends. Static-only hosting serves the interface.
 
-```sh
-npm ci
-npm run dev
-```
+## Registry and providers
 
-For the built app, run `npm run build` followed by `npm start`. The Node server serves the frontend and account API at `http://127.0.0.1:4173`. Set `PORT` to use another port.
+`src/originals/games.ts` defines the IDs, titles, provider names, thumbnail paths, routes and publication status. `GameProvider.launchGame(gameId)` in `src/originals/providers.ts` resolves an available title to its local player route. `studioCatalog.ts` reads the saved Cassa snapshot. The studio adapter permits only published demo launchers in `shared/game-frames.mjs`. Its iframe runs on a local player route with popup and top-navigation restrictions. Studio sessions use their own practice credits.
 
-## Play
+## Virtual wallet and original games
 
-- **Studio demos** open with the publisher’s play balance. Some titles play inside the app through iGaming Tools or Exactplay Spin. Others open a studio or distributor page in a new tab. The player loads third-party content after a guest chooses to launch it. Availability depends on the publisher, location and browser.
-- **Game details** opens the studio page when one is available and includes the original PlayCassa listing. The source site can require its own account to launch a game.
-- **Original eat.bet Keno** uses one local ruleset across five Keno entries. Create a local account, add test credits, choose 1–10 numbers and select **Play draw**. The server draws 20 distinct numbers from 1–80. **Rules and payouts** shows the gross return for each match count. The phone number identifies the local account. Registration does not send an SMS.
-- **Wallet** shows the local balance and history. Deposit and withdrawal record nonredeemable test credits inside SQLite. External game sessions have their own balances. Cash deposits, withdrawals and wagering require separate integrations.
+`src/originals/wallet.ts` exports `getBalance`, `placeBet`, `creditWin` and `reset`. The public amounts are coins, and stored amounts use integer hundredths. Write operations are asynchronous. Bets and credits take a transaction ID so callers can safely retry. Each original reserves its stake together with its pending round request, verifies settlement before crediting, and saves its latest ten round proofs. Reset restores 1,000 coins after the current round finishes. Coins and history belong to the browser profile and origin.
 
-## Data and tests
+The player chooses 1–24 mines on a 25-tile grid. Each safe pick increases the gross payout multiplier. All safe tiles revealed ends the round with automatic cashout. A mine pays zero. Payouts are rounded down to the nearest hundredth of a coin.
 
-The catalog and locally bundled covers are available offline. See the [catalog refresh guide](catalog/README.md) for the capture method, coverage and provider matching. The Node server stores local account and wallet data in `$XDG_STATE_HOME/eat-bet/test-wallet.sqlite` or `~/.local/state/eat-bet/test-wallet.sqlite`. Set `EATBET_DB` to use another database. Account-scoped request IDs and database transactions prevent the same local round or transfer from being settled twice.
+Crash uses the server clock to grow its multiplier until the committed crash point. Dice rolls a whole number from 1 to 100 against a strict over/under target. Plinko uses eight seed-derived left/right decisions and the chosen risk table to determine a bin and payout.
 
-```sh
-npm test
-npm run build
-npm run test:sites
-```
+## Verifying a round
 
-The Node tests cover authentication, session isolation, wallet concurrency, round settlement, recovery, catalog integrity, local artwork and provider URLs. Sites packaging includes the static frontend. The full local wallet runs on the Node server.
+1. Before the wager, the server returns a commitment ID, a nonce and the SHA-256 hash of a new 32-byte random server seed encoded as lowercase hex. The browser saves this receipt. The seed stays on the server until settlement.
+2. The player supplies a client seed. The server uses the UTF-8 server seed string as an HMAC-SHA256 key. Each input message is the UTF-8 encoding of the JSON array `["eat.bet/mines/v1", clientSeed, nonce, block]`, with block numbers starting at zero.
+3. A Fisher–Yates shuffle consumes unsigned big-endian 32-bit words from that stream. Rejection sampling keeps all tile choices equally likely. The first selected tiles form the mine layout.
+4. After settlement, **Verify round** checks the revealed seed against the saved commitment, reconstructs the board and checks the result and payout. Verification runs in the browser. The server retains commitments and retry receipts in SQLite, scoped to an anonymous HttpOnly session.
+
+Crash, Dice and Plinko use the same seed commitment scheme with their own game domains. The browser replays the HMAC stream and checks each result against the settings and saved commitment. Crash also checks the payout against the server’s recorded settlement time.
+
+## Artwork
+
+The four locally bundled WebP thumbnails in `arcade-public/originals/` were made with the built-in ImageGen tool. The shared art direction was a dark, low-poly arcade scene with studio lighting, without text or branding. The prompts called for emerald crystals on black geode stone (Mines), an orange rocket and glowing trail (Crash), two floating blue glass dice (Dice), and a gold ball over a plum pegboard (Plinko). The studio catalog uses 32 original illustrations bundled in two local WebP atlases. Source cover images are excluded from the client assets.
+
+## Checks
+
+Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:sites`. With Chrome installed, run `npm --prefix catalog ci` followed by `node --test catalog/onsite-play.test.mjs` for the desktop and mobile flows. Browser tests use a temporary database and fresh profiles.

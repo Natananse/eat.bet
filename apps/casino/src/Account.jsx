@@ -69,7 +69,7 @@ function AuthForm({ view, setView, onSession, onClose, titleId }) {
 				</h2>
 				<p className="eb-account-description">
 					{registering
-						? "Register to play with test credits."
+						? "Create your eat.bet account."
 						: "Log in with your phone number and password."}
 				</p>
 				<form onSubmit={submit} className="eb-account-form">

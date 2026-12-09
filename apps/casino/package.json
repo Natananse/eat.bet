@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+		"typecheck": "tsc --noEmit",
     "dev": "vite --configLoader runner",
     "build": "vite build --configLoader runner && node scripts/prepare-sites-build.mjs",
     "preview": "node server/start.mjs",
@@ -20,5 +21,10 @@
   },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~5.9.3"
   }
 }

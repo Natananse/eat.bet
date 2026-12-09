@@ -1,15 +1,11 @@
 import snapshot from "../catalog/catalog.json";
-import sourceAccess from "../catalog/source-access.json";
 import { hasFreeDemo } from "./provider-offers.js";
 
-const sourceSignIn = new Set(sourceAccess.requiresSignIn);
 const entries = snapshot.games.map((entry) => ({
 	id: entry.id,
 	name: entry.title,
 	provider: entry.provider,
 	image: __EATBET_CATALOG_ART__[entry.id] ?? null,
-	sourceUrl: entry.detailsUrl,
-	sourceRequiresAccount: sourceSignIn.has(entry.id),
 	kenoId: entry.kenoId,
 	fresh: entry.isNew === true,
 }));

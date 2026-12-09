@@ -1,175 +1,99 @@
-import React, { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ExternalLink, Play, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, RotateCw } from "lucide-react";
+import { getDemoPlayers } from "./provider-offers.js";
 import "./provider-game.css";
 
-import { getProviderOffers } from "./provider-offers.js";
-
-export default function ProviderGame({ game, onClose, onLocalPlay }) {
-	const dialogRef = useRef(null);
-	const titleId = useId();
-	const { offer, embed: primary, alternate } = getProviderOffers(game);
-	const [useAlternate, setUseAlternate] = useState(false);
-	const embed = useAlternate ? alternate : primary;
-	const [showDemo, setShowDemo] = useState(false);
-	const source = game.sourceUrl || game.detailsUrl;
+function GameFrame({ name, url }) {
+	const [status, setStatus] = useState("loading");
 	useEffect(() => {
-		const dialog = dialogRef.current;
-		const trigger = document.activeElement;
-		dialog.showModal();
-		const overflow = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		return () => {
-			dialog.close();
-			document.body.style.overflow = overflow;
-			if (trigger instanceof HTMLElement && trigger.isConnected)
-				trigger.focus({ preventScroll: true });
+		const blocked = (event) => {
+			if (event.effectiveDirective === "frame-src") setStatus("blocked");
 		};
+		document.addEventListener("securitypolicyviolation", blocked);
+		return () =>
+			document.removeEventListener("securitypolicyviolation", blocked);
 	}, []);
-	return createPortal(
-		<dialog
-			className={
-				"provider-game" + (showDemo ? " provider-game-wide" : "")
-			}
-			ref={dialogRef}
-			aria-labelledby={titleId}
-			onCancel={(event) => {
-				event.preventDefault();
-				onClose();
-			}}
-			onClick={(event) => {
-				if (event.target === event.currentTarget) onClose();
+	return (
+		<div className="player-screen">
+			{status !== "blocked" && (
+				<iframe
+					title={name + " demo"}
+					src={url}
+					sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"
+					referrerPolicy="strict-origin-when-cross-origin"
+					allow="autoplay; fullscreen"
+					allowFullScreen
+					onLoad={() =>
+						setStatus((current) =>
+							current === "blocked" ? current : "loaded",
+						)
+					}
+				/>
+			)}
+			{status !== "loaded" && (
+				<span className="player-status" role="status">
+					{status === "blocked"
+						? "This game player is unavailable."
+						: `Loading ${name}…`}
+				</span>
+			)}
+		</div>
+	);
+}
+
+export default function ProviderGame({ game, onClose }) {
+	const { primary, alternate } = getDemoPlayers(game);
+	const [player, setPlayer] = useState(primary);
+	const [attempt, setAttempt] = useState(0);
+	const back = useRef(null);
+
+	useEffect(() => {
+		back.current.focus();
+		back.current.scrollIntoView({ block: "nearest" });
+	}, []);
+
+	const otherPlayer = player === primary ? alternate : primary;
+	const frameKey = player.url + ":" + attempt;
+	return (
+		<section
+			className="provider-game"
+			aria-labelledby="provider-game-title"
+			onKeyDown={(event) => {
+				if (event.key === "Escape") onClose();
 			}}
 		>
-			<section>
+			<button
+				type="button"
+				ref={back}
+				className="player-back"
+				onClick={onClose}
+			>
+				<ArrowLeft size={17} /> Back to games
+			</button>
+			<header className="player-heading">
+				<h1 id="provider-game-title">{game.name}</h1>
+				<p>
+					{player.studio} · Studio demo · Uses the studio’s practice
+					balance
+				</p>
+			</header>
+			<GameFrame key={frameKey} name={game.name} url={player.url} />
+			<div className="player-controls">
 				<button
 					type="button"
-					className="provider-close"
-					aria-label="Close"
-					onClick={onClose}
+					onClick={() => setAttempt((value) => value + 1)}
 				>
-					<X size={20} />
+					<RotateCw size={15} /> Reload game
 				</button>
-				<div className="provider-game-title">
-					{game.image && <img src={game.image} alt="" />}
-					<div>
-						<span>
-							{embed?.studio || offer?.studio || game.provider}
-						</span>
-						<h2 id={titleId}>{game.name}</h2>
-					</div>
-				</div>
-				{embed ? (
-					<>
-						<p>
-							{embed.service} supplies this free demo with its own
-							play balance.
-							{embed.service === "SlotRanker" &&
-								" The player asks you to confirm your age."}
-						</p>
-						{showDemo ? (
-							<div className="provider-player">
-								<iframe
-									title={game.name + " demo"}
-									src={embed.url}
-									referrerPolicy="strict-origin-when-cross-origin"
-									sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"
-									allow="autoplay; fullscreen"
-									allowFullScreen
-								/>
-								<a
-									className="provider-source"
-									href={embed.url}
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									Open demo in a new tab{" "}
-									<ExternalLink size={16} />
-								</a>
-								{alternate && (
-									<button
-										className="provider-source provider-switch"
-										type="button"
-										onClick={() =>
-											setUseAlternate(!useAlternate)
-										}
-									>
-										Try{" "}
-										{useAlternate
-											? primary.service
-											: alternate.service}
-									</button>
-								)}
-							</div>
-						) : (
-							<button
-								type="button"
-								className="provider-action"
-								onClick={() => setShowDemo(true)}
-							>
-								<Play size={16} /> Play free demo
-							</button>
-						)}
-					</>
-				) : (
-					<p>
-						{offer
-							? offer.instructions ||
-								(offer.kind === "demo"
-									? "The studio offers a demo in a separate tab."
-									: "Visit the studio’s game page for its demo options.")
-							: "Open the original PlayCassa listing to see its launch options."}
-					</p>
-				)}
-				{offer && (
-					<a
-						className={
-							embed ? "provider-source" : "provider-action"
-						}
-						href={offer.url}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{offer.label ||
-							(offer.kind === "demo"
-								? "Open studio demo"
-								: "Visit " + offer.studio)}{" "}
-						<ExternalLink size={16} />
-					</a>
-				)}
-				{source && (
-					<a
-						className={
-							offer || embed
-								? "provider-source"
-								: "provider-action"
-						}
-						href={source}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{game.sourceRequiresAccount
-							? "Open PlayCassa · sign-in required"
-							: "View on PlayCassa"}{" "}
-						<ExternalLink size={16} />
-					</a>
-				)}
-				{onLocalPlay && (
+				{otherPlayer && (
 					<button
 						type="button"
-						className="provider-source provider-switch"
-						onClick={onLocalPlay}
+						onClick={() => setPlayer(otherPlayer)}
 					>
-						Play eat.bet Keno
+						Try {otherPlayer.service} player
 					</button>
 				)}
-				{!source && !offer && !embed && (
-					<span className="provider-unavailable">
-						External launch unavailable
-					</span>
-				)}
-			</section>
-		</dialog>,
-		document.body,
+			</div>
+		</section>
 	);
 }

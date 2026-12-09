@@ -1,0 +1,52 @@
+{
+  "019c48c7-65f2-7fbc-b5be-14783002586a": {
+    "url": "https://demo.bgaming-network.com/play/RocketDice/FUN?server=demo",
+    "studio": "BGaming",
+    "service": "BGaming"
+  },
+  "019eca60-1427-7520-ab5d-440e117ac75a": {
+    "url": "https://released.playngonetwork.com/casino/ContainerLauncher?pid=2&gid=bookofdead&lang=en_GB&practice=1&channel=desktop&demo=2",
+    "studio": "Play’n GO",
+    "service": "Play’n GO"
+  },
+  "ce_a35643ac-9f13-4138-8b8b-1bdba17fbca4": {
+    "url": "https://released.playngonetwork.com/casino/ContainerLauncher?pid=2&gid=vipercityheist&lang=en_GB&practice=1&channel=desktop&demo=2",
+    "studio": "Play’n GO",
+    "service": "Play’n GO"
+  },
+  "ce_362c9db8-53c1-4cd6-9120-0888e0366cd8": {
+    "url": "https://endorphina.com/games/green-slot/play",
+    "studio": "Endorphina",
+    "service": "Endorphina"
+  },
+  "01a0006c-d7ed-7388-8c23-b1d2e152a244": {
+    "url": "https://endorphina.com/games/2021-hit-slot/play",
+    "studio": "Endorphina",
+    "service": "Endorphina"
+  },
+  "ce_abdab32a-8ce1-4087-bc5d-1b5d54370769": {
+    "url": "https://endorphina.com/games/clover-flames/play",
+    "studio": "Endorphina",
+    "service": "Endorphina"
+  },
+  "ce_757c0a7f-6072-4c9a-acf3-bb76f46c622f": {
+    "url": "https://eu-server.ssgportal.com/GameLauncher/Loader.aspx?GameCategory=Slots&GameName=HotSamba&Token=DEMO&PortalName=DEMO&&ReturnUrl=https://www.smartsoftgaming.com&Lang=en",
+    "studio": "SmartSoft Gaming",
+    "service": "SmartSoft Gaming"
+  },
+  "ce_5ac109b6-05f3-4f16-9037-46f82d7e4f6e": {
+    "url": "https://endorphina.com/games/blue-slot/play",
+    "studio": "Endorphina",
+    "service": "Endorphina"
+  },
+  "ce_d21e5516-805b-4a29-9ec6-1b07a1f168f2": {
+    "url": "https://endorphina.com/games/hell-hot-100/play",
+    "studio": "Endorphina",
+    "service": "Endorphina"
+  },
+  "019e5693-12ab-7923-9a56-800a4f44eb4d": {
+    "url": "https://eu-server.ssgportal.com/GameLauncher/Loader.aspx?GameCategory=&GameName=HabeshaFortune5&Token=DEMO&PortalName=DEMO&&ReturnUrl=https://www.smartsoftgaming.com&Lang=en",
+    "studio": "SmartSoft Gaming",
+    "service": "SmartSoft Gaming"
+  }
+}

@@ -495,23 +495,9 @@ p {
 	font-size: 12px;
 	line-height: 18px;
 }
-.local-keno-card .provider {
-	margin-right: 30px;
-}
-.original-game-link {
-	position: absolute;
-	right: 3px;
-	bottom: 1px;
-	width: 26px;
-	height: 26px;
-	display: grid;
-	place-items: center;
-	color: var(--muted);
-	border-radius: 4px;
-}
-.original-game-link:hover,
-.original-game-link:focus-visible {
-	color: var(--green, #2bed92);
+.play-card:disabled .cover img {
+	opacity: 0.65;
+	transform: none;
 }
 .save-game {
 	position: absolute;

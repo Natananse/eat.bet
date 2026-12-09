@@ -1,24 +1,25 @@
 import { defineConfig } from "vite";
+import { gameFramePolicy } from "./shared/game-frames.mjs";
 import react from "@vitejs/plugin-react";
-import { artwork } from "./server/artwork.mjs";
 import { createApi, openDatabase } from "./server/http.mjs";
 
-function localApi() {
-	return {
-		name: "eatbet-local-api",
-		configureServer(server) {
-			const db = openDatabase();
-			server.middlewares.use(createApi(db));
-			server.httpServer?.once("close", () => db.close());
-		},
-	};
-}
-
 export default defineConfig({
-	define: {
-		__EATBET_CATALOG_ART__: JSON.stringify(Object.fromEntries(artwork)),
-	},
+	// Lobby artwork is always local. Only studio player frames contact providers.
+	publicDir: "arcade-public",
 	build: { outDir: "dist/client" },
 	server: { host: "127.0.0.1", allowedHosts: ["terminal.local"] },
-	plugins: [react(), localApi()],
+	plugins: [
+		react(),
+		{
+			name: "local-arcade-api",
+			transformIndexHtml(html) {
+				return html.replace("__STUDIO_FRAME_POLICY__", gameFramePolicy);
+			},
+			configureServer(server) {
+				const db = openDatabase();
+				server.middlewares.use(createApi(db));
+				server.httpServer?.once("close", () => db.close());
+			},
+		},
+	],
 });

@@ -1,38 +1,23 @@
 import { useState } from "react";
-import {
-	ChevronRight,
-	ExternalLink,
-	Gamepad2,
-	Heart,
-	Play,
-} from "lucide-react";
+import { Gamepad2, Heart, Play } from "lucide-react";
 
-import { getProviderOffers } from "./provider-offers.js";
+import { hasFreeDemo } from "./provider-offers.js";
 
 export default function CatalogCard({ game, saved, onSave, onSelect }) {
 	const [missingArt, setMissingArt] = useState(false);
-	const { embed, offer } = getProviderOffers(game);
-	const studioDemo = embed || offer?.kind === "demo";
-	const available = studioDemo || game.kenoId;
-	const sourceLabel =
-		game.name +
-		" on PlayCassa" +
-		(game.sourceRequiresAccount ? " · sign-in required" : "");
-	let action = "Game details";
-	if (studioDemo) action = "Play free demo";
-	else if (game.kenoId) action = "Play eat.bet Keno";
-	const ActionIcon = available ? Play : ChevronRight;
+	const available = hasFreeDemo(game);
+	const action = game.kenoId ? "Play eat.bet Keno" : "Play free demo";
 	return (
-		<article
-			className={
-				"game-card" +
-				(game.kenoId && !studioDemo ? " local-keno-card" : "")
-			}
-		>
+		<article className="game-card">
 			<button
 				className="play-card"
 				onClick={(event) => onSelect(game, event)}
-				aria-label={action + " — " + game.name}
+				disabled={!available}
+				aria-label={
+					(available ? action : "Unavailable on eat.bet") +
+					" — " +
+					game.name
+				}
 			>
 				<span className="cover">
 					{game.image && !missingArt ? (
@@ -52,35 +37,24 @@ export default function CatalogCard({ game, saved, onSave, onSelect }) {
 						</span>
 					)}
 					{game.fresh && <span className="new-pill">New</span>}
-					<span className="hover-play">
-						<i>
-							<ActionIcon
-								size={20}
-								fill={available ? "currentColor" : "none"}
-							/>
-						</i>
-						<strong>{action}</strong>
-					</span>
+					{available && (
+						<span className="hover-play">
+							<i>
+								<Play size={20} fill="currentColor" />
+							</i>
+							<strong>{action}</strong>
+						</span>
+					)}
 				</span>
 				<span className="card-name" title={game.name}>
 					{game.name}
 				</span>
 				<span className="provider" title={game.provider}>
-					{game.provider || "Provider unavailable"}
+					{available
+						? game.provider || "Studio demo"
+						: "Unavailable on eat.bet"}
 				</span>
 			</button>
-			{game.kenoId && !studioDemo && game.sourceUrl && (
-				<a
-					className="original-game-link"
-					href={game.sourceUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					aria-label={sourceLabel}
-					title={sourceLabel}
-				>
-					<ExternalLink size={13} aria-hidden="true" />
-				</a>
-			)}
 			<button
 				className={"save-game" + (saved ? " saved" : "")}
 				aria-pressed={saved}

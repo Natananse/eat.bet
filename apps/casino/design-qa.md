@@ -1,8 +1,24 @@
 # eat.bet browser QA
 
-## Full catalog and demo access
+## Current arcade and studio catalog
 
-On December 8, 2026, the public PlayCassa capture yielded 174 distinct game IDs. Fifteen category lists contained 144 of them. Global search supplied 30 more. The source does not expose a total for account-specific games. The Free demos view now includes 110 entries. Among those, 106 have published third-party demo options, including 33 with embedded players. Five have the local Keno option, with Fast Keno offering both. The other 64 listings open game information. Every catalog card uses its source cover. The local Keno game keeps eat.bet artwork inside the draw.
+The production preview on port 4173 displays four playable originals and all 174 public Cassa listings, with 69 mapped studio demos. Chromium at 1440 × 900 and 390 × 844 reached all 174 cards through pagination, confirmed 69 playable and 105 catalog-only results, and completed rounds and checked proofs in the four originals. Browser tests exercise same-tab play, cross-game balance updates, refresh recovery, category filters and sandbox restrictions.
+
+Live checks reached the BGaming canvases for Plinko and Rocket Dice and the studio age prompt for Epic Clover 40. Each opened on a local player route and returned to the filtered lobby without a popup. Studio availability depends on the external session. Full play-throughs of all 69 studio demos are unverified.
+
+## Earlier original arcade milestone
+
+The first milestone had four in-house tiles. Mines was available and the other three showed Coming soon. Desktop and mobile Chromium runs exercised the game registry, commitment receipt, wallet debit, recovery after refresh, cashout, mine loss, proof verification and round history. The tests used a temporary SQLite database and fresh guest browser profiles.
+
+## Previous provider-catalog prototype
+
+Selecting a supported studio game opens its player in the current lobby tab. Back to games restores the category and search. Catalog entries with no supported on-site player show their availability on the card.
+
+Desktop and mobile browser checks covered launch, return navigation, reload, blocked popups and blocked navigation to other sites. Live checks reached the BGaming game canvases for Plinko and Rocket Dice and the published age prompt for Epic Clover 40. Publisher age prompts remain part of the embedded experience. The Fazi widget checks verified the matching nested game destinations. Gameplay after age confirmation was not exercised for every title.
+
+## Earlier catalog and external-launch checks
+
+On December 8, 2026, the public PlayCassa capture yielded 174 distinct game IDs. Fifteen category lists contained 144 of them. Global search supplied 30 more. The source does not expose a total for account-specific games. The earlier Free demos view included 110 entries. Among those, 106 had published third-party demo options, including 33 with embedded players. Five had the local Keno option, with Fast Keno offering both. The other 64 listings opened game information. Every catalog card used its source cover. The local Keno game kept eat.bet artwork inside the draw.
 
 Desktop (1440 × 900) and mobile (390 × 844) checks covered all 15 category orders, search, pagination, favourites, browser Back, the Free demos view, Keno authentication, and external player access. All 174 card images decoded from the static build on a file-only server. The Node server served account and wallet requests separately.
 

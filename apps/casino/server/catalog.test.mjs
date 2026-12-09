@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { kenoRules } from "./ledger.mjs";
+import { getDemoPlayers, hasFreeDemo } from "../src/provider-offers.js";
+import { isGamePlayer } from "../shared/game-frames.mjs";
 
 async function json(path) {
 	return JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
@@ -43,7 +45,45 @@ test("source sign-in notes refer to individual catalog listings", async () => {
 	for (const id of requiresSignIn) assert.ok(catalogIds.has(id), id);
 });
 
-test("every cover packaged for the catalog has a WebP header", async () => {
+test("only local games and supported game frames are playable in the lobby", async () => {
+	const official = await json("../src/provider-links.json");
+	const extra = await json("../src/provider-extra.json");
+	for (const game of catalog.games) {
+		const { primary, alternate } = getDemoPlayers(game);
+		assert.equal(
+			hasFreeDemo(game),
+			Boolean(game.kenoId || primary),
+			game.title,
+		);
+		for (const player of [primary, alternate].filter(Boolean)) {
+			assert.ok(isGamePlayer(player), game.title);
+			assert.notEqual(player.url, game.detailsUrl);
+		}
+	}
+	const sourceOnly = catalog.games.find(
+		(game) =>
+			(official[game.id] || extra[game.id]) &&
+			!game.kenoId &&
+			!getDemoPlayers(game).primary,
+	);
+	assert.ok(sourceOnly);
+	assert.equal(hasFreeDemo(sourceOnly), false);
+	assert.equal(
+		isGamePlayer({ url: "https://slotranker.com/casinos" }),
+		false,
+	);
+	assert.equal(isGamePlayer({ url: "https://example.com/game/demo" }), false);
+	const unverified = getDemoPlayers({
+		id: "ce_5b59b89f-8f88-455f-b155-35bbca3bf414",
+	});
+	assert.ok(
+		![unverified.primary, unverified.alternate].some(
+			(p) => p?.service === "Exactplay Spin",
+		),
+	);
+});
+
+test("every archived source cover has a WebP header", async () => {
 	for (const game of catalog.games) {
 		if (!game.artwork) continue;
 		const digest = createHash("sha256").update(game.artwork).digest("hex");
@@ -64,6 +104,8 @@ test("published demo maps only expose catalog IDs, HTTPS URLs and the matching l
 		"provider-embeds",
 		"provider-igaming-embeds",
 		"provider-slotranker",
+		"provider-fazi-embeds",
+		"provider-studio-embeds",
 		"provider-links",
 		"provider-extra",
 	]) {
@@ -71,6 +113,12 @@ test("published demo maps only expose catalog IDs, HTTPS URLs and the matching l
 		for (const [id, offer] of Object.entries(offers)) {
 			assert.ok(catalogIds.has(id), id);
 			const url = new URL(offer.url);
+			if (
+				["provider-studio-embeds", "provider-fazi-embeds"].includes(
+					name,
+				)
+			)
+				assert.ok(isGamePlayer(offer), `${name}: ${id}`);
 			assert.equal(url.protocol, "https:");
 			assert.equal(url.username + url.password, "");
 			if (name === "provider-embeds") {
@@ -82,7 +130,10 @@ test("published demo maps only expose catalog IDs, HTTPS URLs and the matching l
 				);
 			} else if (name === "provider-igaming-embeds") {
 				assert.equal(url.origin, "https://demo.i-gaming.tools");
-			} else if (name === "provider-slotranker") {
+			} else if (
+				name === "provider-slotranker" ||
+				name === "provider-fazi-embeds"
+			) {
 				assert.equal(url.origin, "https://slotranker.com");
 				assert.match(
 					url.pathname,
