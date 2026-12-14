@@ -16,6 +16,7 @@ import {
 import * as wallet from "./wallet";
 import { games } from "./games";
 import { coinFormat } from "./coins";
+import { presentRound } from "./RoundFeedback";
 import { useGameSound } from "./gameSound";
 import "./round.css";
 
@@ -40,7 +41,7 @@ export function useArcadeGame(game: ArcadeGame) {
 	const [error, setError] = useState("");
 	const guard = useRef(false);
 	const sound = useGameSound(game);
-	const sounded = useRef("");
+	const lastCrashResult = useRef("");
 	const betCoins = Number(stake);
 	const canStartNew =
 		snapshot.walletVersion === 2 && snapshot.walletStatus === "ready";
@@ -81,14 +82,12 @@ export function useArcadeGame(game: ArcadeGame) {
 
 	function report(round: ArcadeRound | null) {
 		if (
-			round &&
+			round?.game === "crash" &&
 			round.status !== "active" &&
-			sounded.current !== round.roundId
+			lastCrashResult.current !== round.roundId
 		) {
-			sounded.current = round.roundId;
-			sound.play(
-				round.payoutMinor >= round.stakeMinor ? "cashout" : "mine",
-			);
+			lastCrashResult.current = round.roundId;
+			presentRound(round);
 		}
 		return round;
 	}

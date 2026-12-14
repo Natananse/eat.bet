@@ -1,6 +1,7 @@
+import { presentRound } from "./RoundFeedback";
 import { useGameSound } from "./gameSound";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import {
 	ArrowDownToLine,
 	Check,
@@ -89,14 +90,113 @@ function MineMarker() {
 
 function TileBack() {
 	return (
-		<svg viewBox="0 0 40 40" aria-hidden="true" fill="none">
+		<svg viewBox="0 0 54 54" aria-hidden="true" fill="none">
 			<path
-				d="m20 8 12 12-12 12L8 20Z"
+				d="m27 4 23 23-23 23L4 27Z"
 				stroke="currentColor"
-				strokeWidth="1.5"
+				opacity=".22"
 			/>
-			<path d="m20 14 6 6-6 6-6-6Z" fill="currentColor" opacity=".65" />
+			<path
+				d="m27 11 16 16-16 16-16-16Z"
+				fill="var(--bg)"
+				stroke="currentColor"
+				strokeWidth="1.3"
+			/>
+			<path
+				d="m27 17 10 10-10 10-10-10Z"
+				fill="var(--tile-front)"
+				stroke="currentColor"
+				strokeWidth="1.2"
+			/>
+			<path d="m27 21 6 6-6 6-6-6Z" fill="currentColor" opacity=".7" />
 		</svg>
+	);
+}
+
+type RevealEffect = {
+	roundId: string;
+	tile: number;
+	hit: boolean;
+	from: number;
+	to: number;
+};
+const sparkDirections = Array.from(
+	{ length: 10 },
+	(_, i) =>
+		({
+			"--angle": i * 36 + 8 + "deg",
+			"--travel": 24 + (i % 3) * 7 + "px",
+			"--delay": (i % 3) * 22 + "ms",
+		}) as CSSProperties,
+);
+function TileBurst({ hit }: { hit: boolean }) {
+	return (
+		<span
+			className={"mg-burst " + (hit ? "mg-blast" : "mg-sparkles")}
+			aria-hidden="true"
+		>
+			{sparkDirections.map((style, index) => (
+				<i key={index} style={style} />
+			))}
+		</span>
+	);
+}
+
+function MultiplierTicker({
+	value,
+	effect,
+}: {
+	value: number;
+	effect: RevealEffect | null;
+}) {
+	const readout = useRef<HTMLSpanElement>(null);
+	useEffect(() => {
+		const label = readout.current;
+		if (!label) return;
+		let frame = 0;
+		const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+		// The quote and accessible text update immediately. Only the decorative digits count up.
+		function finish() {
+			cancelAnimationFrame(frame);
+			if (label) label.textContent = times(value);
+		}
+		if (
+			!effect ||
+			motion.matches ||
+			effect.to !== value ||
+			effect.from >= value
+		) {
+			finish();
+			return;
+		}
+		const began = performance.now(),
+			from = effect.from;
+		function tick(now: number) {
+			if (!label) return;
+			const p = Math.min(1, (now - began) / 380);
+			label.textContent = times(
+				from + (value - from) * (1 - (1 - p) ** 3),
+			);
+			if (p < 1) frame = requestAnimationFrame(tick);
+		}
+		frame = requestAnimationFrame(tick);
+		motion.addEventListener("change", finish);
+		return () => {
+			cancelAnimationFrame(frame);
+			motion.removeEventListener("change", finish);
+		};
+	}, [value, effect]);
+	return (
+		<strong
+			className={
+				effect && !effect.hit ? "mg-ticker mg-ticker-win" : "mg-ticker"
+			}
+		>
+			<span aria-hidden="true" ref={readout}>
+				{times(value)}
+			</span>
+			<span className="mg-sr">{times(value)}</span>
+		</strong>
 	);
 }
 
@@ -278,6 +378,8 @@ export function Mines() {
 	const [error, setError] = useState("");
 	const [prepareError, setPrepareError] = useState("");
 	const [working, setWorking] = useState(false);
+	const [focusTile, setFocusTile] = useState(0);
+	const [revealEffect, setRevealEffect] = useState<RevealEffect | null>(null);
 	const [proofId, setProofId] = useState("");
 	const lock = useRef(false);
 	const board = useRef<HTMLDivElement>(null);
@@ -312,6 +414,8 @@ export function Mines() {
 
 	const shown = activeRound || history[0];
 	const active = Boolean(activeRound);
+	const effect =
+		revealEffect?.roundId === shown?.roundId ? revealEffect : null;
 	const displayedCommitment = commitment || activeRound;
 	const historicalProof = history.find((r) => r.roundId === proofId);
 	const proofRound = historicalProof || activeRound || undefined;
@@ -389,6 +493,8 @@ export function Mines() {
 				commitment.commitmentId,
 			);
 			setProofId("");
+			setFocusTile(0);
+			setRevealEffect(null);
 			requestAnimationFrame(() =>
 				board.current?.querySelector("button")?.focus(),
 			);
@@ -399,14 +505,21 @@ export function Mines() {
 		if (sound) unlock();
 		void run(async () => {
 			const result = await revealTile(tile);
+			// Trigger effects only for the confirmed click. Restoring a saved proof leaves its board still.
+			if (result.revealed.includes(tile)) {
+				setRevealEffect({
+					roundId: result.roundId,
+					tile,
+					hit:
+						result.status === "lost" &&
+						result.mines?.includes(tile) === true,
+					from: activeRound.multiplier,
+					to: result.multiplier,
+				});
+			}
 			if (result.status !== "active") setProofId(result.roundId);
-			play(
-				result.status === "lost"
-					? "mine"
-					: result.status === "cashed_out"
-						? "cashout"
-						: "gem",
-			);
+			if (result.status === "active") play("tick");
+			else presentRound({ ...result, game: "mines" });
 		});
 	}
 	function collect() {
@@ -415,7 +528,7 @@ export function Mines() {
 		void run(async () => {
 			const result = await cashOut();
 			setProofId(result.roundId);
-			play("cashout");
+			presentRound({ ...result, game: "mines" });
 		});
 	}
 	function boardKeys(e: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -454,7 +567,7 @@ export function Mines() {
 				</button>
 			</header>
 
-			<div className="mg-play">
+			<div className={"mg-play" + (effect?.hit ? " mg-impact" : "")}>
 				<section className="mg-field" aria-label="Minefield">
 					<header className="mg-field-header">
 						<div
@@ -492,6 +605,7 @@ export function Mines() {
 							const revealed = shown?.revealed.includes(index);
 							const mine = Boolean(shown?.mines?.includes(index));
 							const hit = mine && revealed;
+							const fresh = effect?.tile === index;
 							const marker = mine
 								? "mine"
 								: revealed
@@ -501,22 +615,39 @@ export function Mines() {
 								<button
 									key={index}
 									type="button"
-									disabled={!active}
+									tabIndex={
+										shown && index === focusTile ? 0 : -1
+									}
+									onFocus={() => setFocusTile(index)}
 									aria-disabled={
 										!active || busy || Boolean(revealed)
 									}
 									aria-label={`Tile ${index + 1}, ${hit ? "detonated mine" : marker === "hidden" ? "covered" : marker}`}
 									onClick={() => pick(index)}
 									onKeyDown={(e) => boardKeys(e, index)}
-									className={`mg-tile mg-${marker}${hit ? " is-hit" : ""}${revealed ? " is-revealed" : ""}`}
+									className={`mg-tile mg-${marker}${hit ? " is-hit" : ""}${revealed ? " is-revealed" : ""}${fresh ? " mg-fresh" : ""}`}
 								>
-									{mine ? (
-										<MineMarker />
-									) : revealed ? (
-										<Gem />
-									) : (
-										<TileBack />
-									)}
+									<span
+										className={
+											"mg-card" +
+											(marker !== "hidden"
+												? " is-open"
+												: "")
+										}
+										aria-hidden="true"
+									>
+										<span className="mg-face mg-cover">
+											<TileBack />
+										</span>
+										<span className="mg-face mg-under">
+											{mine ? (
+												<MineMarker />
+											) : revealed ? (
+												<Gem />
+											) : null}
+										</span>
+									</span>
+									{fresh && <TileBurst hit={Boolean(hit)} />}
 								</button>
 							);
 						})}
@@ -675,9 +806,20 @@ export function Mines() {
 					<div className="mg-returns">
 						<div>
 							<span>Current multiplier</span>
-							<strong>
-								{times(activeRound?.multiplier ?? 1)}
-							</strong>
+							<MultiplierTicker
+								key={
+									effect
+										? effect.roundId + "." + effect.tile
+										: "steady"
+								}
+								value={
+									activeRound?.multiplier ??
+									(shown?.status === "cashed_out"
+										? shown.multiplier
+										: 1)
+								}
+								effect={effect}
+							/>
 						</div>
 						<div>
 							<span>Next gem</span>

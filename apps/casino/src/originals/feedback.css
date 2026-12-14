@@ -1,0 +1,87 @@
+.game-celebration {
+	position: fixed;
+	inset: 0;
+	z-index: 12;
+	pointer-events: none;
+	overflow: hidden;
+}
+.win-banner {
+	position: absolute;
+	top: clamp(76px, 12vh, 130px);
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 12px 14px 18px;
+	max-width: calc(100% - 24px);
+	width: max-content;
+	color: var(--win);
+	background: var(--glass);
+	backdrop-filter: var(--glass-blur);
+	border: 1px solid var(--win);
+	border-radius: var(--radius);
+	box-shadow: var(--glow-gold), var(--shadow-panel);
+}
+.win-banner strong {
+	display: block;
+	font: 850 clamp(24px, 4vw, 38px)/1 var(--font-display);
+	letter-spacing: -0.045em;
+}
+.win-banner span {
+	color: var(--text);
+	font: 500 clamp(10px, 2vw, 13px)/1.7 var(--font-mono);
+}
+.win-banner button {
+	align-self: flex-start;
+	color: var(--muted);
+	border: 0;
+	background: transparent;
+	min-width: 32px;
+	min-height: 32px;
+	pointer-events: auto;
+}
+.celebration-shower i {
+	position: absolute;
+	left: var(--x);
+	top: -30px;
+	opacity: 0;
+	background: var(--win);
+	animation: coin-fall 1.65s cubic-bezier(0.24, 0.02, 0.76, 0.72) var(--delay)
+		both;
+}
+.falling-coin {
+	width: 15px;
+	aspect-ratio: 1;
+	border: 2px solid var(--gold-rim);
+	border-radius: var(--radius-round);
+	box-shadow: var(--glow-gold);
+}
+.falling-confetti {
+	width: 5px;
+	height: 12px;
+	border-radius: var(--radius-xs);
+}
+/* One short transform/opacity animation per piece. Removing the banner removes every layer. */
+@keyframes coin-fall {
+	0% {
+		opacity: 0;
+		transform: translateY(0);
+	}
+	9% {
+		opacity: 0.95;
+	}
+	78% {
+		opacity: 0.85;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(var(--dx), 85dvh) rotate(var(--spin))
+			rotateY(240deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.celebration-shower {
+		display: none;
+	}
+}
