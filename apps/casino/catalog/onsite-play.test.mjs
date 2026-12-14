@@ -123,6 +123,36 @@ async function verifyInBrowser(page, round) {
 		.waitFor();
 }
 
+test("a settled big win updates the session once and respects reduced motion after reload", async (t) => {
+	const context = await browser.newContext({ reducedMotion: "reduce" });
+	t.after(() => context.close());
+	const page = await context.newPage();
+	await page.goto(origin + "/games/mines");
+	await page.locator("#mg-mines").selectOption("24");
+	const active = await startRound(page);
+	const mines = await boardFor(active);
+	const safe = Array.from({ length: 25 }, (_, index) => index).find(
+		(index) => !mines.includes(index),
+	);
+	const tile = page.getByRole("button", {
+		name: `Tile ${safe + 1}, covered`,
+		exact: true,
+	});
+	const [settled] = await Promise.all([observe(page, "reveal"), tile.click()]);
+	assert.equal(settled.payoutMinor, active.stakeMinor * 25);
+	const banner = page.getByRole("complementary", { name: "Round celebration" });
+	await banner.getByText("25× · 250 play coins returned", { exact: true }).waitFor();
+	assert.equal(await banner.locator(".celebration-shower i").count(), 0);
+
+	await page.reload();
+	await page.getByRole("button", { name: "Play wallet, 1,240 play coins" }).waitFor();
+	assert.equal(await banner.count(), 0);
+	await page.getByRole("link", { name: "eat.bet lobby" }).click();
+	const summary = page.getByRole("region", { name: "Session summary" });
+	await summary.getByText("+240 coins", { exact: true }).waitFor();
+	await summary.getByText("1", { exact: true }).waitFor();
+});
+
 for (const width of [1440, 390]) {
 	test(`originals and guest Mines work in one tab at ${width}px`, async (t) => {
 		const context = await browser.newContext({
@@ -154,9 +184,6 @@ for (const width of [1440, 390]) {
 			.first();
 		await play.waitFor();
 		for (const title of ["Crash", "Dice", "Plinko", "Mines"]) {
-			await page
-				.getByRole("button", { name: "Preview " + title, exact: true })
-				.click();
 			const link = page
 				.getByRole("link", { name: "Play " + title, exact: true })
 				.first();
@@ -317,9 +344,6 @@ for (const width of [1440, 390]) {
 			["dice", "Dice", "Roll dice"],
 			["plinko", "Plinko", "Drop ball"],
 		]) {
-			await page
-				.getByRole("button", { name: "Preview " + title, exact: true })
-				.click();
 			await page
 				.getByRole("link", { name: "Play " + title, exact: true })
 				.first()

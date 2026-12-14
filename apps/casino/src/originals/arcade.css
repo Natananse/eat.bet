@@ -88,7 +88,7 @@ a {
 	bottom: 14%;
 	left: -4%;
 	width: 108%;
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 }
 .oa-navigation svg {
 	width: 1.14em;
@@ -105,7 +105,7 @@ a {
 	padding: 0.43em 0.95em;
 	color: var(--muted);
 	border: 1px solid var(--line);
-	border-radius: clamp(9px, 0.95vw, 15px);
+	border-radius: var(--radius-tile);
 	background: color-mix(in srgb, var(--surface) 45%, var(--bg));
 	font-size: clamp(15px, 1.72vw, 26px);
 }
@@ -128,190 +128,6 @@ a {
 	background: var(--raised);
 	border-color: var(--edge);
 }
-.oa-lobby {
-	display: grid;
-	grid-template-columns: minmax(0, 35.6%) minmax(0, 1fr);
-	min-height: calc(100svh - var(--header-height));
-}
-.oa-library {
-	min-width: 0;
-	padding: clamp(26px, 3.7vw, 56px) 4.7% 24px 6.4%;
-	border-right: 1px solid color-mix(in srgb, var(--line) 70%, var(--bg));
-}
-.oa-library > h1 {
-	margin: 0 0 clamp(19px, 2.6vw, 40px) 3.4%;
-	font-size: clamp(35px, 4.13vw, 63px);
-	line-height: 1.05;
-	font-weight: 700;
-	letter-spacing: -0.028em;
-}
-.oa-game-list {
-	display: grid;
-	gap: clamp(10px, 1.38vw, 21px);
-}
-.oa-game-row {
-	position: relative;
-	min-width: 0;
-	border: 1px solid color-mix(in srgb, var(--line) 78%, var(--bg));
-	border-radius: clamp(11px, 1.18vw, 18px);
-	background: linear-gradient(112deg, var(--raised), var(--surface));
-}
-.oa-game-row.is-selected {
-	border-color: var(--accent);
-	box-shadow:
-		inset 0 0 0 1px var(--accent),
-		0 0 20px color-mix(in srgb, var(--accent) 5%, transparent);
-}
-.oa-game-select {
-	display: flex;
-	align-items: center;
-	gap: clamp(10px, 1.8vw, 28px);
-	width: 100%;
-	height: clamp(78px, min(9.55vw, 13.8svh), 145px);
-	padding: 3px clamp(11px, 1.55vw, 24px) 3px 3.8%;
-	border: none;
-	border-radius: inherit;
-	color: var(--text);
-	background: transparent;
-	text-align: left;
-}
-.oa-game-select:hover {
-	background: color-mix(in srgb, var(--accent) 4%, transparent);
-}
-.oa-game-select img {
-	flex: 0 1 auto;
-	width: min(30%, 132px);
-	height: 91%;
-	object-fit: contain;
-	mix-blend-mode: screen;
-}
-.oa-game-select span {
-	font-size: clamp(23px, 2.75vw, 42px);
-	font-weight: 680;
-	letter-spacing: -0.012em;
-}
-.oa-game-select > svg {
-	width: clamp(21px, 2.4vw, 35px);
-	height: auto;
-	margin-left: auto;
-	color: var(--muted);
-	stroke-width: 2.1;
-}
-.oa-game-row.is-selected .oa-game-select > svg {
-	color: var(--accent);
-}
-.oa-save {
-	position: absolute;
-	display: grid;
-	place-items: center;
-	right: 0.5em;
-	top: 0.35em;
-	border: none;
-	border-radius: 50%;
-	background: var(--surface);
-	color: var(--muted);
-	width: 27px;
-	height: 27px;
-	opacity: 0;
-}
-.oa-game-row:hover .oa-save,
-.oa-game-row:focus-within .oa-save,
-.oa-save[aria-pressed="true"] {
-	opacity: 1;
-}
-.oa-save[aria-pressed="true"],
-.oa-save:hover {
-	color: var(--accent);
-}
-.oa-preview {
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	position: relative;
-	isolation: isolate;
-	overflow: hidden;
-	min-height: max(570px, calc(100svh - var(--header-height)));
-	padding: clamp(22px, 3.25vw, 51px) 0 clamp(24px, 2.95vw, 46px);
-	background: var(--bg) url("/originals/blue-hour/mines-stage.webp") center /
-		100% 100% no-repeat;
-}
-.oa-preview:not(.preview-mines) {
-	background-size: 170% 100%;
-	background-position: right;
-}
-.oa-preview-heading {
-	position: relative;
-	margin: 0 5% 0 8.6%;
-}
-.oa-preview-heading h2 {
-	margin: 0;
-	color: var(--text);
-	font-size: clamp(48px, 5.9vw, 90px);
-	font-weight: 750;
-	line-height: 0.99;
-	letter-spacing: -0.034em;
-}
-.oa-preview-heading p {
-	margin: 0.12em 0 0;
-	color: var(--muted);
-	font-size: clamp(18px, 2.02vw, 31px);
-	letter-spacing: -0.006em;
-	line-height: 1.3;
-}
-.oa-preview-visual {
-	display: grid;
-	place-items: center;
-	padding-block: clamp(20px, 2.3vw, 35px);
-	flex: 1;
-	min-height: 0;
-}
-.oa-preview-grid,
-.oa-preview-symbol {
-	width: min(
-		56.6%,
-		max(
-			290px,
-			calc(100svh - var(--header-height) - clamp(186px, 19vw, 290px))
-		),
-		590px
-	);
-	aspect-ratio: 1;
-	margin-left: 15%;
-}
-.oa-preview-grid {
-	display: grid;
-	grid-template-columns: repeat(5, 1fr);
-	grid-template-rows: repeat(5, 1fr);
-	gap: clamp(5px, 0.63vw, 10px);
-}
-.oa-preview-grid i {
-	min-width: 0;
-	background: linear-gradient(
-		140deg,
-		color-mix(in srgb, var(--raised) 73%, var(--accent-deep)),
-		var(--surface) 63%,
-		var(--bg)
-	);
-	border: 1px solid var(--line);
-	border-top: 2px solid color-mix(in srgb, var(--accent) 46%, var(--muted));
-	border-bottom: 3px solid
-		color-mix(in srgb, var(--accent-deep) 52%, var(--line));
-	border-radius: clamp(5px, 0.7vw, 11px);
-	box-shadow:
-		inset 2px 2px 2px var(--edge),
-		inset -2px -2px 2px var(--bg),
-		0 2px 4px var(--shadow);
-}
-.oa-preview-symbol {
-	object-fit: contain;
-	mix-blend-mode: screen;
-	margin-left: 0;
-}
-.oa-preview-action {
-	display: grid;
-	justify-items: center;
-	margin-left: 9%;
-}
 .oa-play {
 	display: grid;
 	place-items: center;
@@ -321,7 +137,7 @@ a {
 	color: var(--accent-ink);
 	background: var(--accent);
 	border: 1px solid var(--accent-light);
-	border-radius: clamp(10px, 1.23vw, 18px);
+	border-radius: var(--radius-tile);
 	font-size: clamp(23px, 2.65vw, 40px);
 	font-weight: 720;
 	line-height: 1.2;
@@ -331,22 +147,14 @@ a {
 .oa-primary:hover {
 	background: var(--accent-light);
 }
-.oa-empty,
 .oa-not-found p {
 	color: var(--muted);
 	line-height: 1.5;
 }
-.oa-empty a,
-.oa-dev-link,
 .oa-notice a {
 	color: var(--accent);
 	text-decoration: underline;
 	text-underline-offset: 3px;
-}
-.oa-dev-link {
-	display: inline-block;
-	margin: 18px;
-	font-size: 12px;
 }
 .oa-game-main {
 	width: min(1220px, calc(100% - clamp(28px, 8vw, 108px)));
@@ -430,7 +238,7 @@ a {
 	background: var(--surface);
 	border: 1px solid var(--line);
 	border-radius: calc(var(--radius) + 5px);
-	box-shadow: 0 24px 80px color-mix(in srgb, var(--shadow) 80%, transparent);
+	box-shadow: var(--shadow-panel);
 }
 .oa-modal::backdrop {
 	background: color-mix(in srgb, var(--shadow) 75%, transparent);
@@ -483,17 +291,6 @@ a {
 	color: var(--muted);
 	font-size: 14px;
 }
-@media (min-width: 761px) {
-	.oa-preview-grid {
-		aspect-ratio: 0.98;
-		transform: translateY(clamp(-13px, -0.85vw, -6px));
-	}
-}
-@media (hover: none) {
-	.oa-save {
-		opacity: 1;
-	}
-}
 @media (max-width: 760px) {
 	.originals-shell {
 		--header-height: 62px;
@@ -520,84 +317,6 @@ a {
 	}
 	.oa-balance > svg {
 		margin-right: 0;
-	}
-	.oa-lobby {
-		display: flex;
-		flex-direction: column;
-		min-height: calc(100svh - var(--header-height));
-	}
-	.oa-library {
-		border-right: 0;
-		border-bottom: 1px solid var(--line);
-		padding: 18px 14px 15px;
-	}
-	.oa-library > h1 {
-		margin: 0 0 12px;
-		font-size: 28px;
-	}
-	.oa-game-list {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 7px;
-	}
-	.oa-game-row {
-		border-radius: 10px;
-	}
-	.oa-game-select {
-		flex-direction: column;
-		justify-content: center;
-		padding: 6px 2px 8px;
-		gap: 2px;
-		height: 77px;
-	}
-	.oa-game-select img {
-		width: 45px;
-		height: 45px;
-	}
-	.oa-game-select span {
-		font-size: 13px;
-		line-height: 1.1;
-	}
-	.oa-game-select > svg {
-		display: none;
-	}
-	.oa-save {
-		width: 26px;
-		height: 26px;
-		right: 1px;
-		top: 1px;
-	}
-	.oa-save svg {
-		width: 12px;
-		height: 12px;
-	}
-	.oa-preview {
-		flex: 1;
-		min-height: 0;
-		padding: 25px 0 24px;
-	}
-	.oa-preview-heading {
-		margin-inline: 7%;
-	}
-	.oa-preview-heading h2 {
-		font-size: 46px;
-	}
-	.oa-preview-heading p {
-		font-size: 17px;
-		margin-top: 4px;
-	}
-	.oa-preview-visual {
-		padding: 23px 0;
-	}
-	.oa-preview-grid,
-	.oa-preview-symbol {
-		width: min(64%, 320px);
-		margin-left: 14%;
-	}
-	.oa-preview-symbol {
-		margin-left: 0;
-	}
-	.oa-preview-action {
-		margin-left: 0;
 	}
 	.oa-play {
 		width: min(74%, 365px);
@@ -648,20 +367,6 @@ a {
 	.originals-shell {
 		scroll-behavior: auto;
 	}
-}
-
-.oa-game-row.is-soon .oa-game-select img {
-	opacity: 0.55;
-}
-.oa-game-row.is-soon .oa-game-select span {
-	color: var(--muted);
-}
-.oa-game-select small {
-	display: block;
-	margin-top: 0.2em;
-	font-size: 0.46em;
-	font-weight: 550;
-	letter-spacing: 0;
 }
 .oa-play:disabled {
 	background: var(--raised);

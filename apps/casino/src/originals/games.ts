@@ -3,6 +3,8 @@ export interface GameDefinition {
 	title: string;
 	provider: string;
 	thumbnail: string;
+	poster?: string;
+	detail: string;
 	route: string;
 	status: "available" | "coming_soon";
 	description: string;
@@ -15,6 +17,8 @@ export const games: readonly GameDefinition[] = [
 		title: "Mines",
 		provider: "In-house",
 		thumbnail: "/originals/blue-hour/mines.webp",
+		poster: "/originals/mines.webp",
+		detail: "25 tiles",
 		route: "/games/mines",
 		status: "available",
 		description: "Find the gems before you hit a mine.",
@@ -24,6 +28,8 @@ export const games: readonly GameDefinition[] = [
 		title: "Crash",
 		provider: "In-house",
 		thumbnail: "/originals/blue-hour/crash.webp",
+		poster: "/originals/crash.webp",
+		detail: "Live multiplier",
 		route: "/games/crash",
 		status: "available",
 		description:
@@ -34,6 +40,8 @@ export const games: readonly GameDefinition[] = [
 		title: "Dice",
 		provider: "In-house",
 		thumbnail: "/originals/blue-hour/dice.webp",
+		poster: "/originals/dice.webp",
+		detail: "Over or under",
 		route: "/games/dice",
 		status: "available",
 		description: "Set your target and roll over or under.",
@@ -43,6 +51,8 @@ export const games: readonly GameDefinition[] = [
 		title: "Plinko",
 		provider: "In-house",
 		thumbnail: "/originals/blue-hour/plinko.webp",
+		poster: "/originals/plinko.webp",
+		detail: "8-row pegboard",
 		route: "/games/plinko",
 		status: "available",
 		description: "Choose your risk and drop a ball through the pegs.",

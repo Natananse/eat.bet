@@ -5,7 +5,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import { Coins, X } from "lucide-react";
+import { Coins, Volume2, VolumeX, X } from "lucide-react";
 import {
 	bootstrapWallet,
 	getSnapshot,
@@ -14,6 +14,9 @@ import {
 	subscribe,
 } from "./wallet";
 import { coinFormat } from "./coins";
+import { SessionFigures } from "./Lobby";
+import type { LobbySession } from "./lobbySession";
+import { useGameSound } from "./gameSound";
 
 export function Modal({
 	title,
@@ -61,19 +64,24 @@ export function Modal({
 export function WalletPanel({
 	close,
 	accountName,
+	session,
+	initialReset,
 	openAccount,
 	previousTitle,
 	onResume,
 }: {
 	close: () => void;
 	accountName?: string;
+	session: LobbySession;
+	initialReset: boolean;
 	openAccount: () => void;
 	previousTitle?: string;
 	onResume: () => void;
 }) {
 	const { balance, canReset, walletStatus, walletError, walletVersion } =
 		useSyncExternalStore(subscribe, getSnapshot);
-	const [confirm, setConfirm] = useState(false);
+	const [confirm, setConfirm] = useState(initialReset);
+	const { sound, toggle } = useGameSound("arcade");
 	const [notice, setNotice] = useState("");
 	const [busy, setBusy] = useState(false);
 	useEffect(() => {
@@ -117,7 +125,17 @@ export function WalletPanel({
 			) : (
 				<p role="status">Loading your play wallet…</p>
 			)}
-			<p>Play coins have no cash value.</p>
+			<p>Play coins - no cash value</p>
+			<section
+				className="premium-wallet-session"
+				aria-label="Session summary"
+			>
+				<h3>Session summary</h3>
+				<SessionFigures
+					session={session}
+					ready={walletStatus === "ready"}
+				/>
+			</section>
 			{walletVersion === 1 && previousTitle && (
 				<div role="status">
 					<p>Finish your previous round to open the server wallet.</p>
@@ -167,6 +185,21 @@ export function WalletPanel({
 				</button>
 			)}
 			{notice && <p role="status">{notice}</p>}
+			<div className="premium-wallet-setting">
+				<span>Arcade sound</span>
+				<button
+					type="button"
+					className="oa-secondary"
+					aria-pressed={sound}
+					aria-label={
+						sound ? "Mute arcade sound" : "Enable arcade sound"
+					}
+					onClick={toggle}
+				>
+					{sound ? <Volume2 size={16} /> : <VolumeX size={16} />}{" "}
+					{sound ? "Mute arcade sound" : "Enable arcade sound"}
+				</button>
+			</div>
 			<div className="oa-wallet-account">
 				<button
 					type="button"
