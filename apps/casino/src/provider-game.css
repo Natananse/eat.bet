@@ -11,7 +11,7 @@
 	font-size: 14px;
 }
 .provider-game button:hover {
-	color: #fff;
+	color: var(--text);
 }
 .provider-game .player-back {
 	margin-left: -8px;
@@ -33,7 +33,7 @@
 	height: clamp(280px, 68dvh, 820px);
 	overflow: hidden;
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: var(--radius-control);
 	background: var(--panel);
 }
 .player-status {

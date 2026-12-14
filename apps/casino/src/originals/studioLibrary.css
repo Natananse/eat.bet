@@ -1,9 +1,9 @@
 .studio-library {
-	--sl-muted: #9caea4;
-	--sl-accent: #82efb3;
+	--sl-muted: var(--muted);
+	--sl-accent: var(--accent);
 	width: 100%;
 	min-width: 0;
-	color: #eef5f0;
+	color: var(--text);
 	container: studio / inline-size;
 }
 .studio-library :where(h1, h2, p) {
@@ -49,19 +49,19 @@
 	width: min(45%, 290px);
 	height: 41px;
 	padding: 0 11px;
-	border: 1px solid #35443b;
-	border-radius: 9px;
-	color: #9db3a5;
-	background: #131d18;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
+	color: var(--muted);
+	background: var(--surface);
 }
 .sl-search:focus-within {
-	border-color: #73c992;
+	border-color: var(--accent);
 }
 .sl-search input {
 	width: 100%;
 	min-width: 0;
 	padding: 0;
-	color: #f3faf5;
+	color: var(--text);
 	background: none;
 	border: none;
 	font-size: 13px;
@@ -96,26 +96,26 @@
 .sl-category {
 	position: relative;
 	height: 36px;
-	border: 1px solid #35443b;
-	border-radius: 8px;
-	background: #18231d;
-	color: #b5c7bb;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
+	background: var(--surface);
+	color: var(--muted);
 }
 .sl-category select {
 	appearance: none;
 	padding: 5px 27px;
 	max-width: 205px;
-	color: #dce9df;
+	color: var(--text);
 	border: none;
 	background: transparent;
 	font-size: 13px;
 	font-weight: 550;
 	cursor: pointer;
-	border-radius: 8px;
+	border-radius: var(--radius-control);
 }
 .sl-category option {
-	color: #e0eae3;
-	background: #18231d;
+	color: var(--text);
+	background: var(--surface);
 }
 .sl-category > svg {
 	position: absolute;
@@ -130,17 +130,17 @@
 }
 .sl-status-filters {
 	gap: 2px;
-	border: 1px solid #2f3b33;
-	border-radius: 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
 	padding: 3px;
-	background: #121b16;
+	background: var(--bg);
 }
 .sl-status-filters button {
 	min-height: 28px;
 	padding: 4px 11px;
 	border: 0;
-	border-radius: 5px;
-	color: #a8bbad;
+	border-radius: var(--radius-xs);
+	color: var(--muted);
 	background: none;
 	font-size: 12px;
 	font-weight: 550;
@@ -151,11 +151,11 @@
 	font-size: 10px;
 }
 .sl-status-filters button:hover {
-	color: #e5f2e9;
+	color: var(--text);
 }
 .sl-status-filters button[aria-pressed="true"] {
-	color: #a4f6be;
-	background: #263d2e;
+	color: var(--accent);
+	background: var(--raised);
 }
 .sl-result {
 	margin-left: auto;
@@ -172,9 +172,9 @@
 	position: relative;
 	overflow: hidden;
 	min-width: 0;
-	background: #16201a;
-	border: 1px solid #2d3930;
-	border-radius: 11px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
 }
 .sl-card > :is(a, div) {
 	display: block;
@@ -183,7 +183,7 @@
 	text-decoration: none;
 }
 .sl-card.sl-available:has(a:hover) {
-	border-color: #7cb98f;
+	border-color: var(--accent);
 }
 .sl-card:has(a:focus-visible) {
 	outline: 2px solid var(--sl-accent);
@@ -193,7 +193,7 @@
 	position: relative;
 	overflow: hidden;
 	aspect-ratio: 1.56;
-	background: #263b30;
+	background: var(--raised);
 }
 .sl-art > span {
 	position: absolute;
@@ -205,7 +205,7 @@
 	pointer-events: none;
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(transparent 54%, #0005);
+	background: linear-gradient(transparent 54%, var(--shadow));
 }
 .sl-card.sl-available .sl-art > span {
 	transition: transform 0.2s ease;
@@ -218,16 +218,16 @@
 	z-index: 1;
 	position: absolute;
 	justify-content: center;
-	background: #101b15e8;
-	color: #e2f6e8;
+	background: var(--bg);
+	color: var(--text);
 }
 .sl-play {
 	right: 8px;
 	bottom: 8px;
 	width: 31px;
 	height: 31px;
-	border: 1px solid #c7f3d286;
-	border-radius: 50%;
+	border: 1px solid var(--muted);
+	border-radius: var(--radius-round);
 }
 .sl-play svg {
 	margin-left: 2px;
@@ -237,8 +237,8 @@
 	left: 7px;
 	gap: 4px;
 	padding: 3px 6px;
-	border: 1px solid #d6e9db42;
-	border-radius: 5px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-xs);
 	font-size: 10px;
 	font-style: normal;
 	font-weight: 550;
@@ -251,7 +251,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	overflow: hidden;
-	color: #eff6f0;
+	color: var(--text);
 	font-size: 14px;
 	line-height: 1.26;
 	font-weight: 620;
@@ -260,7 +260,7 @@
 .sl-caption small {
 	display: block;
 	margin-top: 4px;
-	color: #a1b4a5;
+	color: var(--muted);
 	font-size: 11px;
 	font-weight: 450;
 	line-height: 1.2;
@@ -273,14 +273,14 @@
 	z-index: 1;
 	width: 29px;
 	height: 29px;
-	border-radius: 50%;
-	border: 1px solid #ffffff48;
-	background: #122018d9;
-	color: #edf5ed;
+	border-radius: var(--radius-round);
+	border: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--text);
 }
 .sl-save[aria-pressed="true"] {
-	color: #a6f5bc;
-	border-color: #a6f5bc;
+	color: var(--accent);
+	border-color: var(--accent);
 }
 .sl-empty {
 	display: grid;
@@ -288,22 +288,22 @@
 	gap: 9px;
 	padding: 30px 10px;
 	text-align: center;
-	border: 1px dashed #344638;
-	border-radius: 9px;
+	border: 1px dashed var(--line);
+	border-radius: var(--radius-control);
 	color: var(--sl-muted);
 }
 .sl-empty h2 {
-	color: #ddebe0;
+	color: var(--text);
 	font-size: 17px;
 	font-weight: 600;
 }
 .sl-empty button,
 .sl-more button {
 	min-height: 34px;
-	border: 1px solid #39533f;
-	background: #203225;
-	color: #c7edce;
-	border-radius: 7px;
+	border: 1px solid var(--line);
+	background: var(--raised);
+	color: var(--text);
+	border-radius: var(--radius-control);
 	padding: 5px 12px;
 	font-size: 12px;
 	font-weight: 600;

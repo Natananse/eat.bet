@@ -16,31 +16,89 @@
 }
 :root {
 	color-scheme: dark;
-	--bg: #071527;
-	--surface: #0d2037;
-	--raised: #142c45;
-	--line: #335371;
-	--text: #f3f8ff;
-	--muted: #aec6de;
-	--accent: #47dcf7;
-	--accent-ink: #041a29;
-	--focus: #a9f3ff;
-	--danger: #ffa8a8;
-	--success: #85f0c4;
-	--shadow: #020914;
+	--bg: #040810;
+	--surface: #0b1726;
+	--raised: #14283b;
+	--line: #304254;
+	--text: #f6faff;
+	--muted: #acbdce;
+	--accent: #30e6ff;
+	--accent-ink: #00171c;
+	--focus: #b7f8ff;
+	--gold: #ffd072;
+	--win: var(--gold);
+	--success: var(--gold);
+	--danger: #ff8799;
+	--shadow: #01040a;
 	--font-ui: Geist, system-ui, sans-serif;
+	--font-display: Geist, system-ui, sans-serif;
 	--font-mono: "IBM Plex Mono", ui-monospace, monospace;
-	--radius: 12px;
-	--radius-control: 8px;
-	--edge: color-mix(in srgb, var(--line) 74%, var(--muted));
-	--tile-top: color-mix(in srgb, var(--raised) 83%, var(--accent));
-	--tile-front: color-mix(in srgb, var(--raised) 94%, var(--accent));
+	--radius-xs: 4px;
+	--radius-control: 9px;
+	--radius: 14px;
+	--radius-panel: 22px;
+	--radius-tile: 12px;
+	--radius-pill: 999px;
+	--radius-round: 50%;
+	--edge: color-mix(in srgb, var(--line) 63%, var(--muted));
+	--tile-top: color-mix(in srgb, var(--raised) 80%, var(--accent));
+	--tile-front: color-mix(in srgb, var(--raised) 95%, var(--accent));
 	--selection: color-mix(in srgb, var(--accent) 12%, var(--surface));
 	--danger-surface: color-mix(in srgb, var(--danger) 19%, var(--bg));
-	--success-surface: color-mix(in srgb, var(--success) 16%, var(--bg));
+	--success-surface: color-mix(in srgb, var(--win) 16%, var(--bg));
 	--grid-line: color-mix(in srgb, var(--line) 25%, transparent);
 	--accent-light: color-mix(in srgb, var(--text) 56%, var(--accent));
-	--accent-deep: color-mix(in srgb, var(--accent) 53%, var(--bg));
+	--accent-deep: color-mix(in srgb, var(--accent) 55%, var(--bg));
+	--glass: color-mix(in srgb, var(--surface) 80%, transparent);
+	--glass-highlight: inset 0 1px 0
+		color-mix(in srgb, var(--accent-light) 16%, transparent);
+	--glass-border: color-mix(in srgb, var(--accent) 18%, var(--line));
+	--glass-blur: blur(14px);
+	--glow-cyan: 0 0 22px color-mix(in srgb, var(--accent) 29%, transparent);
+	--glow-gold: 0 0 28px color-mix(in srgb, var(--win) 40%, transparent);
+	--glow-danger: 0 0 28px color-mix(in srgb, var(--danger) 45%, transparent);
+	--shadow-panel:
+		0 16px 52px color-mix(in srgb, var(--shadow) 66%, transparent),
+		inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
+	--shadow-raised: 0 8px 24px
+		color-mix(in srgb, var(--shadow) 65%, transparent);
+	--shadow-orbit:
+		0 0 0 24px color-mix(in srgb, var(--accent) 3%, transparent),
+		0 0 0 25px color-mix(in srgb, var(--accent) 8%, transparent);
+	--shadow-tile:
+		inset 0 1px 0 var(--edge), inset 0 -3px 1px var(--bg),
+		0 4px 10px var(--shadow);
+	--ink-inset: inset 0 1px 4px
+		color-mix(in srgb, var(--shadow) 65%, transparent);
+	--filter-glow: drop-shadow(
+		0 0 8px color-mix(in srgb, var(--accent) 48%, transparent)
+	);
+	/* Canvas accepts numeric blur radii in CSS pixels. */
+	--chart-glow-rest: 8;
+	--chart-glow-boost: 15;
+	--gold-rim: color-mix(in srgb, var(--win) 60%, var(--text));
+	--gold-ink: color-mix(in srgb, var(--shadow) 80%, var(--gold));
+	--ambient-light: radial-gradient(
+		ellipse at left,
+		color-mix(in srgb, var(--accent) 11%, transparent),
+		transparent 72%
+	);
+	--atmosphere:
+		radial-gradient(
+			ellipse at 82% 5%,
+			color-mix(in srgb, var(--accent-deep) 13%, transparent),
+			transparent 43%
+		),
+		radial-gradient(
+			ellipse at 5% 58%,
+			color-mix(in srgb, var(--raised) 78%, transparent),
+			transparent 44%
+		);
+	--vignette: radial-gradient(
+		ellipse at center,
+		transparent 42%,
+		color-mix(in srgb, var(--shadow) 38%, transparent)
+	);
 	--oa-mint: var(--accent);
 	--oa-muted: var(--muted);
 	--oa-line: var(--line);

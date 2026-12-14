@@ -13,10 +13,10 @@
 	overflow: auto;
 	overscroll-behavior: contain;
 	border: 0;
-	border-radius: 16px;
+	border-radius: var(--radius);
 	color: var(--text);
 	background: var(--account-panel);
-	box-shadow: 0 24px 80px color-mix(in srgb, var(--shadow) 75%, transparent);
+	box-shadow: var(--shadow-panel);
 	font: inherit;
 }
 .eb-account-dialog::backdrop {
@@ -84,7 +84,7 @@
 	width: 32px;
 	padding: 0;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--radius-xs);
 	background: var(--surface);
 	color: var(--text);
 	font-size: 24px !important;
@@ -113,7 +113,7 @@
 	padding: 0 12px;
 	background: var(--account-field);
 	color: var(--text);
-	border-radius: 8px;
+	border-radius: var(--radius-control);
 	border: 1px solid var(--account-line);
 	font-size: 14px;
 }
@@ -150,7 +150,7 @@
 }
 .eb-account-primary {
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--radius-control);
 	min-height: 44px;
 	width: 100%;
 	padding: 8px 14px;
@@ -204,7 +204,7 @@
 	gap: 4px;
 	background: var(--selection);
 	padding: 16px 18px;
-	border-radius: 10px;
+	border-radius: var(--radius-control);
 	border: 1px solid var(--line);
 }
 .eb-wallet-balance span {
@@ -222,7 +222,7 @@
 	padding: 4px;
 	margin: 18px 0;
 	background: var(--bg);
-	border-radius: 9px;
+	border-radius: var(--radius-control);
 }
 .eb-wallet-choices button {
 	flex: 1;
@@ -230,7 +230,7 @@
 	color: var(--account-muted);
 	background: transparent;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--radius-xs);
 	font-size: 14px;
 }
 .eb-wallet-choices button[aria-pressed="true"] {

@@ -41,7 +41,7 @@
 	min-width: 0;
 	border: 1px solid var(--oa-line);
 	background: var(--surface);
-	border-radius: 16px;
+	border-radius: var(--radius);
 }
 .round-board {
 	overflow: hidden;
@@ -79,7 +79,7 @@
 	width: 100%;
 	background: var(--bg);
 	border: 1px solid var(--line);
-	border-radius: 8px;
+	border-radius: var(--radius-control);
 	padding: 0.65rem 0.8rem;
 	color: var(--text);
 }
@@ -98,7 +98,7 @@
 	border: 0;
 	font-weight: 700;
 	padding: 0.8rem;
-	border-radius: 8px;
+	border-radius: var(--radius-control);
 	min-height: 46px;
 }
 .round-bet-button:disabled {
@@ -140,7 +140,7 @@
 	gap: 0.1rem;
 	min-width: 85px;
 	border: 1px solid var(--oa-line);
-	border-radius: 8px;
+	border-radius: var(--radius-control);
 	background: var(--surface);
 	color: var(--muted);
 	padding: 0.4rem 0.65rem;
@@ -204,4 +204,53 @@
 .round-screen :is(input, button, summary):focus-visible {
 	outline: 3px solid var(--focus);
 	outline-offset: 3px;
+}
+/* Keep the stage wide and the wager close. On phones the form follows the stage
+   in DOM and visual order, so zoom, keyboard navigation and touch agree. */
+.oa-game-main {
+	width: min(1512px, calc(100% - clamp(24px, 6vw, 96px)));
+}
+.round-layout {
+	grid-template-columns: minmax(0, 1fr) clamp(240px, 22%, 310px);
+	align-items: stretch;
+}
+.round-board {
+	display: grid;
+	align-content: stretch;
+}
+.round-controls {
+	align-content: start;
+}
+.round-control-head {
+	padding-bottom: 0.3rem;
+}
+.round-header .oa-eyebrow {
+	font: 600 11px/1.55 var(--font-mono);
+	text-transform: uppercase;
+	letter-spacing: 0.13em;
+	color: var(--accent);
+}
+.round-header h1 {
+	margin: 0.4rem 0;
+}
+@media (max-width: 760px) {
+	.round-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+	.round-controls {
+		padding-bottom: max(16px, env(safe-area-inset-bottom));
+	}
+	.round-controls :where(input, button) {
+		min-height: 44px;
+	}
+	.round-controls input {
+		font-size: 16px;
+	}
+	.round-bet-button {
+		min-height: 52px;
+	}
+	.round-controls input[type="range"] {
+		min-height: 34px;
+	}
 }

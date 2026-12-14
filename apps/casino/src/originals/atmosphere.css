@@ -1,0 +1,85 @@
+/* Keep the full-page vignette still. A small drifting light costs much less to
+   composite than moving a viewport-sized gradient behind every glass surface. */
+.originals-shell {
+	isolation: isolate;
+	position: relative;
+	background: var(--bg);
+}
+.originals-shell::before,
+.originals-shell::after {
+	content: "";
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	z-index: -1;
+}
+.originals-shell::before {
+	inset: 24vh auto auto 0;
+	width: clamp(32px, 4vw, 68px);
+	height: clamp(110px, 19vh, 225px);
+	background: var(--ambient-light);
+	animation: ambient-drift 18s ease-in-out infinite alternate;
+}
+.originals-shell::after {
+	background: var(--vignette);
+}
+@keyframes ambient-drift {
+	to {
+		transform: translate3d(5%, 15%, 0);
+		opacity: 0.7;
+	}
+}
+.oa-top,
+.round-controls,
+.oa-modal,
+.eb-account-dialog {
+	background-color: var(--glass);
+	border-color: var(--glass-border);
+	backdrop-filter: var(--glass-blur);
+}
+.oa-modal,
+.round-board,
+.mg-play,
+.round-controls {
+	box-shadow: var(--shadow-panel);
+}
+.oa-top .oa-balance:hover,
+.oa-play:hover,
+.round-bet-button:not(:disabled):hover,
+.mg-primary:not(:disabled):hover {
+	box-shadow: var(--glow-cyan);
+}
+.mg-heading h1,
+.round-header h1 {
+	font-family: var(--font-display);
+	font-weight: 820;
+	letter-spacing: -0.061em;
+	line-height: 0.99;
+}
+.round-header h1,
+.mg-heading h1 {
+	font-size: clamp(2.55rem, 4.7vw, 4.5rem);
+}
+@media (prefers-reduced-motion: reduce) {
+	.originals-shell::before {
+		animation: none;
+	}
+	html {
+		scroll-behavior: auto;
+	}
+}
+
+/* Keep controls readable throughout the short route entrance. */
+@media (prefers-reduced-motion: no-preference) {
+	.premium-arcade > main {
+		animation: enter-arcade-page 210ms ease-out backwards;
+	}
+}
+@keyframes enter-arcade-page {
+	from {
+		transform: translateY(5px);
+	}
+	to {
+		transform: translateY(0);
+	}
+}
