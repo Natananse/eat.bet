@@ -9,14 +9,14 @@
 	--flight-color: var(--accent);
 	width: 100%;
 	flex: 1;
-	min-height: 290px;
+	min-height: clamp(320px, 35vw, 490px);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	position: relative;
 	isolation: isolate;
 	border: 1px solid var(--line);
-	border-radius: 16px;
+	border-radius: var(--radius);
 	background:
 		radial-gradient(
 			ellipse at 25% 85%,
@@ -70,16 +70,31 @@
 .crash-reading {
 	position: absolute;
 	z-index: 1;
-	top: 15px;
-	left: clamp(17px, 3.5vw, 42px);
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
 	display: grid;
-	line-height: 1.05;
+	justify-items: center;
+	gap: 0.5rem;
+	line-height: 1;
+	text-align: center;
 	pointer-events: none;
+	white-space: nowrap;
+}
+.crash-reading::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset: -65% -22%;
+	background: radial-gradient(ellipse, var(--bg), transparent 70%);
+	opacity: 0.74;
 }
 .crash-reading > span {
 	color: var(--muted);
-	font-size: 12px;
-	font-weight: 600;
+	font-size: clamp(11px, 1.15vw, 14px);
+	font-weight: 650;
+	text-transform: uppercase;
+	letter-spacing: 0.12em;
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
@@ -87,15 +102,27 @@
 .crash-reading i {
 	width: 6px;
 	height: 6px;
-	border-radius: 50%;
 	background: var(--flight-color);
+	border-radius: var(--radius-round);
+	box-shadow: var(--glow-cyan);
 }
 .crash-reading strong {
 	color: var(--flight-color);
-	font-size: clamp(38px, 5vw, 63px);
-	font-weight: 660;
-	letter-spacing: -0.065em;
+	font-size: clamp(54px, 7.4vw, 110px);
+	font-weight: 600;
+	letter-spacing: -0.085em;
 	font-variant-numeric: tabular-nums;
+	line-height: 0.98;
+	text-shadow: var(--glow-cyan);
+}
+.crash-cashed .crash-reading strong {
+	text-shadow: var(--glow-gold);
+}
+.crash-crashed .crash-reading strong {
+	text-shadow: var(--glow-danger);
+}
+.crash-ready .crash-reading strong {
+	color: var(--text);
 }
 .crash-board-note {
 	min-height: 35px;
@@ -115,15 +142,12 @@
 }
 @media (max-width: 540px) {
 	.crash-instrument {
-		min-height: 270px;
-		border-radius: 12px;
+		min-height: 285px;
+		border-radius: var(--radius);
 	}
 	.crash-instrument-head {
 		margin-inline: 12px;
 		padding: 10px 0;
-	}
-	.crash-reading {
-		top: 12px;
 	}
 	.crash-board-note {
 		font-size: 12px;
@@ -132,4 +156,12 @@
 .crash-reading strong,
 .crash-instrument-head > span:last-child {
 	font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.crash-instrument,
+	.crash-reading {
+		animation: none;
+		transition: none;
+	}
 }

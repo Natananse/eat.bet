@@ -7,6 +7,7 @@ import "./crash.css";
 
 type FlightPhase = "ready" | "live" | "crashed" | "cashed";
 type Flight = {
+	roundId: string | null;
 	phase: FlightPhase;
 	elapsedMs: number;
 	multiplier: number;
@@ -34,6 +35,8 @@ function chartColours(canvas: HTMLCanvasElement) {
 		danger: token("danger"),
 		success: token("success"),
 		mono: token("font-mono"),
+		glowRest: Number.parseFloat(token("chart-glow-rest")) || 0,
+		glowBoost: Number.parseFloat(token("chart-glow-boost")) || 0,
 	};
 }
 type ChartColours = ReturnType<typeof chartColours>;
@@ -167,11 +170,14 @@ function drawFlight(
 	elapsedMs: number,
 	multiplier: number,
 	colours: ChartColours,
+	motion: boolean,
+	shakeMs: number,
+	impactMs: number,
 ) {
 	const mobile = width < 430;
 	const left = mobile ? 39 : 49;
 	const right = width - (mobile ? 17 : 25);
-	const top = mobile ? 88 : 102;
+	const top = mobile ? 28 : 36;
 	const bottom = height - 30;
 	const maxTime = Math.max(4, (elapsedMs / 1000) * 1.2);
 	const timeStep = axisStep(maxTime / 4);
@@ -181,6 +187,30 @@ function drawFlight(
 	const y = (multiple: number) =>
 		bottom - ((bottom - top) * (multiple - 1)) / maxDelta;
 	ctx.clearRect(0, 0, width, height);
+	ctx.save();
+	const energy = Math.max(0, Math.min(1, Math.log2(multiplier) / 4));
+	// Keep the canvas camera separate from the cashout button and the readable multiplier.
+	if (motion && shakeMs >= 0 && shakeMs < 480) {
+		const decay = (1 - shakeMs / 480) ** 2;
+		const amplitude = (3 + energy * 4) * decay;
+		ctx.translate(
+			amplitude * Math.sin(shakeMs * 0.085),
+			amplitude * 0.7 * Math.cos(shakeMs * 0.11),
+		);
+	}
+	ctx.fillStyle = colours.muted;
+	for (let i = 1; i <= 35; i++) {
+		const starX = left + (((i * 61) % 101) / 101) * (right - left);
+		const starY = 8 + (((i * i * 17 + 7) % 97) / 97) * (bottom - 12);
+		ctx.globalAlpha = 0.15 + (i % 4) * 0.075;
+		ctx.fillRect(
+			starX,
+			starY,
+			i % 6 === 0 ? 1.8 : 1,
+			i % 6 === 0 ? 1.8 : 1,
+		);
+	}
+	ctx.globalAlpha = 1;
 	ctx.font = "10px " + colours.mono;
 	ctx.lineWidth = 1;
 	ctx.fillStyle = colours.muted;
@@ -230,17 +260,56 @@ function drawFlight(
 				: colours.accent;
 	glow.addColorStop(0, trace);
 	glow.addColorStop(1, "transparent");
-	ctx.globalAlpha = 0.22;
+	ctx.globalAlpha = 0.16 + energy * 0.24;
 	ctx.fillStyle = glow;
 	ctx.fill(fill);
 	ctx.globalAlpha = 1;
-	ctx.strokeStyle = trace;
-	ctx.lineWidth = mobile ? 2.8 : 3.4;
+	// As the server multiplier rises, widen the exhaust while leaving the axis scale legible.
 	ctx.lineCap = "round";
-	ctx.shadowColor = trace;
-	ctx.shadowBlur = 8;
+	ctx.strokeStyle = trace;
+	const exhaustWidth = (mobile ? 6 : 8) + energy * 12;
+	const haloWidth = colours.glowRest + energy * colours.glowBoost;
+	const haloOpacity = 0.16 + energy * 0.15;
+	// Drawing translucent rings around the trace avoids blurring a full-chart intermediate bitmap each frame.
+	ctx.lineWidth = exhaustWidth + haloWidth * 1.3;
+	ctx.globalAlpha = haloOpacity * 0.22;
 	ctx.stroke(curve);
-	ctx.shadowBlur = 0;
+	ctx.lineWidth = exhaustWidth + haloWidth * 0.55;
+	ctx.globalAlpha = haloOpacity * 0.42;
+	ctx.stroke(curve);
+	ctx.lineWidth = exhaustWidth;
+	ctx.globalAlpha = haloOpacity;
+	ctx.stroke(curve);
+	ctx.globalAlpha = 1;
+	ctx.lineWidth = (mobile ? 2.5 : 3) + energy * 2;
+	ctx.stroke(curve);
+	ctx.strokeStyle = phase === "live" ? colours.light : trace;
+	ctx.lineWidth = mobile ? 1 : 1.35;
+	ctx.stroke(curve);
+	if (motion && phase === "live" && flightSeconds > 0.12) {
+		const count = Math.round(5 + energy * 19);
+		for (let i = 0; i < count; i++) {
+			const life = (elapsedMs / (570 + 57 * (i % 3)) + i * 0.618) % 1;
+			const p = Math.max(
+				0,
+				1 - life * Math.min(0.85, 1.55 / flightSeconds),
+			);
+			const rise =
+				Math.sin(i * 2.3 + life * 4) * life * (4 + 12 * energy);
+			ctx.globalAlpha = 0.8 * (1 - life);
+			ctx.fillStyle = i % 3 ? trace : colours.light;
+			ctx.beginPath();
+			ctx.arc(
+				x(p * flightSeconds),
+				y(multiplier ** p) + rise,
+				0.8 + (1 - life) * 1.5,
+				0,
+				2 * Math.PI,
+			);
+			ctx.fill();
+		}
+		ctx.globalAlpha = 1;
+	}
 	const slope =
 		(((bottom - top) / maxDelta) *
 			multiplier *
@@ -265,12 +334,44 @@ function drawFlight(
 		ctx.beginPath();
 		ctx.arc(0, 0, 4, 0, Math.PI * 2);
 		ctx.fill();
+		if (motion && impactMs >= 0 && impactMs < 620) {
+			const p = impactMs / 620;
+			ctx.globalAlpha = (1 - p) ** 2;
+			ctx.beginPath();
+			ctx.arc(0, 0, 5 + 43 * p, 0, 2 * Math.PI);
+			ctx.stroke();
+			for (let i = 0; i < 12; i++) {
+				const angle = (i * Math.PI) / 6,
+					r = 13 + (i % 3) * 6 + (22 + (i % 5) * 7) * p;
+				ctx.beginPath();
+				ctx.arc(
+					Math.cos(angle) * r,
+					Math.sin(angle) * r,
+					2.5 * (1 - p) + 0.25,
+					0,
+					Math.PI * 2,
+				);
+				ctx.fill();
+			}
+			ctx.globalAlpha = 1;
+		}
 		ctx.restore();
 	} else if (phase === "ready") {
-		ctx.fillStyle = colours.accent;
+		ctx.strokeStyle = colours.line;
+		ctx.lineWidth = 2;
 		ctx.beginPath();
-		ctx.arc(left, bottom, 3, 0, 2 * Math.PI);
-		ctx.fill();
+		ctx.moveTo(left, bottom - 1);
+		ctx.lineTo(left + 44, bottom - 1);
+		ctx.stroke();
+		rocket(
+			ctx,
+			left + 18,
+			bottom - 14,
+			-0.56,
+			mobile ? 0.78 : 0.88,
+			false,
+			colours,
+		);
 	} else {
 		rocket(
 			ctx,
@@ -282,16 +383,24 @@ function drawFlight(
 			colours,
 		);
 	}
+	ctx.restore();
 }
 
 function FlightChart({
 	flight,
 	atTime,
+	impactAt,
 }: {
 	flight: Flight;
+	impactAt: number | null;
 	atTime: (elapsedMs: number) => number;
 }) {
 	const canvas = useRef<HTMLCanvasElement>(null);
+	const camera = useRef({
+		roundId: null as string | null,
+		tier: 0,
+		at: -Infinity,
+	});
 	const amount = useRef<HTMLSpanElement>(null);
 	const duration = useRef<HTMLSpanElement>(null);
 	useEffect(() => {
@@ -299,6 +408,15 @@ function FlightChart({
 		if (!surface) return;
 		const context = surface.getContext("2d");
 		const colours = chartColours(surface);
+		// A recovered high flight should resume calmly. Only a newly crossed server-confirmed threshold kicks the camera.
+		const tier = [3, 5, 10, 25, 50].filter(
+			(limit) => flight.multiplier >= limit,
+		).length;
+		const now = performance.now();
+		if (camera.current.roundId !== flight.roundId)
+			camera.current = { roundId: flight.roundId, tier, at: -Infinity };
+		else if (flight.phase === "live" && tier > camera.current.tier)
+			camera.current = { roundId: flight.roundId, tier, at: now };
 		const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 		let frame = 0;
 		let w = 0,
@@ -317,6 +435,12 @@ function FlightChart({
 				return;
 			}
 			const live = flight.phase === "live";
+			const clock = performance.now();
+			const impactMs = impactAt === null ? -1 : clock - impactAt;
+			const shakeMs =
+				flight.phase === "crashed"
+					? impactMs
+					: clock - camera.current.at;
 			const age =
 				flight.observedAt === null
 					? 0
@@ -326,6 +450,7 @@ function FlightChart({
 				!motion.matches &&
 				!suspended &&
 				flight.observedAt !== null;
+			// A disconnected client can briefly interpolate one server sample, then the instrument freezes.
 			const elapsed =
 				flight.elapsedMs + (animate ? Math.min(age, 900) : 0);
 			const value = live
@@ -351,9 +476,18 @@ function FlightChart({
 					elapsed,
 					value,
 					colours,
+					!motion.matches && !suspended,
+					shakeMs,
+					impactMs,
 				);
 			}
-			if (animate && age < 900)
+			if (
+				(animate && age < 900) ||
+				(!motion.matches &&
+					!suspended &&
+					impactMs >= 0 &&
+					impactMs < 620)
+			)
 				frame = window.requestAnimationFrame(paint);
 		}
 		function measure() {
@@ -362,8 +496,10 @@ function FlightChart({
 			w = rect.width;
 			h = rect.height;
 			ratio = Math.min(window.devicePixelRatio || 1, 2);
-			surface.width = Math.round(w * ratio);
-			surface.height = Math.round(h * ratio);
+			if (surface.width !== Math.round(w * ratio))
+				surface.width = Math.round(w * ratio);
+			if (surface.height !== Math.round(h * ratio))
+				surface.height = Math.round(h * ratio);
 			paint();
 		}
 		const observer = new ResizeObserver(measure);
@@ -377,7 +513,7 @@ function FlightChart({
 			document.removeEventListener("visibilitychange", paint);
 			motion.removeEventListener("change", paint);
 		};
-	}, [flight, atTime]);
+	}, [flight, atTime, impactAt]);
 	const labels = {
 		ready: "Ready to launch",
 		live: "In flight",
@@ -478,9 +614,22 @@ export function Crash() {
 	const settled = round?.settledAt;
 	const multiplier = round?.multiplier ?? 1;
 	const received = model.receivedAt;
+	const lastLiveRound = useRef<string | null>(null);
+	const [impact, setImpact] = useState<{
+		roundId: string;
+		at: number;
+	} | null>(null);
+	useEffect(() => {
+		if (status === "active" && id) lastLiveRound.current = id;
+		if (status === "lost" && id && lastLiveRound.current === id) {
+			lastLiveRound.current = null;
+			setImpact({ roundId: id, at: performance.now() });
+		}
+	}, [id, status]);
 	const flight: Flight = useMemo(() => {
 		const age = Math.max(0, Date.now() - received);
 		return {
+			roundId: id ?? null,
 			phase:
 				status === "won"
 					? "cashed"
@@ -514,7 +663,15 @@ export function Crash() {
 						: "Set your bet to start a flight.";
 	const board = (
 		<div className="crash-board">
-			<FlightChart flight={flight} atTime={crashMultiplierAt} />
+			<FlightChart
+				flight={flight}
+				atTime={crashMultiplierAt}
+				impactAt={
+					impact && impact.roundId === id && status === "lost"
+						? impact.at
+						: null
+				}
+			/>
 			<div className="crash-board-note" role="status">
 				{status === "won" ? <Check size={16} /> : <Rocket size={16} />}
 				<span>{note}</span>
@@ -535,7 +692,16 @@ export function Crash() {
 			type="button"
 			className="round-bet-button"
 			disabled={model.busy || !model.validBet || !model.commitment}
-			onClick={() => void model.startCrash()}
+			onClick={() =>
+				void model.startCrash().then((result) => {
+					// An instant bust can settle in the start response before an active frame has ever existed.
+					if (result?.status === "lost")
+						setImpact({
+							roundId: result.roundId,
+							at: performance.now(),
+						});
+				})
+			}
 		>
 			Start flight
 		</button>
