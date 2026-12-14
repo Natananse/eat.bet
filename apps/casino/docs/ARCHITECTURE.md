@@ -6,7 +6,7 @@ eat.bet is a local play-coin arcade with four games. The page chooses what to re
 
 | Location in the casino app | Responsibility |
 |---|---|
-| `src/main.jsx`, `src/originals/Arcade.tsx` | Mount React, handle local navigation, show lobby selection and wallet |
+| `src/main.jsx`, `src/originals/Arcade.tsx` | Mount React, handle local navigation, show the featured game, game library and wallet |
 | `src/originals/games.ts`, `providers.ts` | Describe each original, resolve its launch route and player component |
 | `src/originals/theme.css` | Blue Hour palette, fonts and shared visual roles. Both controls and Canvas use these tokens |
 | `src/originals/Mines.tsx`, `Crash.tsx`, `Dice.tsx`, `Plinko.tsx` | Input, playfield, animation, accessible results, history and proof controls |
@@ -28,7 +28,7 @@ sequenceDiagram
     participant Client as Browser wallet coordinator
     participant API as Local Node API
     participant DB as SQLite
-    Player->>UI: Select Dice, then Play Dice
+    Player->>UI: Open the Dice card
     UI->>Client: Load game and guest wallet
     Client->>API: Request a commitment
     API->>DB: Store private seed and nonce
@@ -43,7 +43,7 @@ sequenceDiagram
     UI->>UI: Hash revealed seed, replay HMAC, compare result and payout
 ```
 
-Selecting a row changes the preview. **Play** resolves the selected ID via the provider and opens its local route. An original requires no studio frame. In development the studio adapter can launch an eligible third-party practice session; its separate credits cannot fund originals.
+The featured **Play** button and the game cards each resolve the selected ID via the provider and open its local route. An original requires no studio frame. In development the studio adapter can launch an eligible third-party practice session; its separate credits cannot fund originals.
 
 Dice and Plinko finish at start. Mines instead moves from *committed* to *active*, with safe reveals increasing the claimable payout. Hitting a mine or taking the return ends the round. Crash compares authoritative time with the committed bust point when polled or when a cashout arrives. A tab can sleep through the end. The next server read resolves a due flight before the wallet is displayed. See [Mines](games/mines.md), [Crash](games/crash.md), [Dice](games/dice.md) and [Plinko](games/plinko.md) for the exact rules.
 

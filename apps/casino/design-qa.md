@@ -1,6 +1,37 @@
 # eat.bet browser QA
 
-## Blue Hour · 9 December 2026
+## Premium Blue Hour
+
+The four original games share the same virtual wallet and stay on eat.bet. The artwork, canvas effects and audio run locally. A fresh guest has empty recent games and favourites until they play or save a game.
+
+| Checkpoint | What the capture shows |
+| --- | --- |
+| [A · Theme](docs/images/premium/a-theme.webp) | Electric cyan controls and near-black navy surfaces drawn from the [theme tokens](src/originals/theme.css). |
+| [B · Desktop lobby](docs/images/premium/b-lobby.webp) and [phone lobby](docs/images/premium/b-lobby-mobile.webp) | Featured Mines artwork, original game posters and clear play-coin labelling. |
+| [C · Mines](docs/images/premium/c-mines.webp) | A safe reveal and a mine impact from two played rounds. |
+| [D · Crash](docs/images/premium/d-crash.webp) | A live flight with its multiplier, canvas curve and rocket trail. |
+| [E · Dice](docs/images/premium/e-dice.webp) | A settled roll of 100 above the selected target. A separate boundary check confirmed that a roll equal to the target loses. |
+| [F · Plinko](docs/images/premium/f-plinko.webp) | The ball follows the committed path through eight contacts and lands in the 53.8× bucket. Ten coins returned 538 in this test. |
+| [G · Celebration](docs/images/premium/g-celebration.webp) | A 10-coin Dice wager returned 1,000. The 100× banner shows gross payout. The session net increased by 990. |
+
+Chromium checked the lobby and each of the four games at 1440, 390 and 320 CSS pixels. All 15 route/width combinations passed axe’s WCAG 2.0 and 2.1 A/AA checks, with zero horizontal overflow or JavaScript errors. The same-tab tests blocked external requests and watched for popup windows.
+
+Browser checks used fresh guests and isolated test rounds. A real 25× Mines settlement produced a static payout banner and zero particles with reduced motion enabled. Enabling sound in Mines unlocked generated audio across the arcade. Muting in Crash silenced subsequent mine impacts. Reload restored the guest's history without playing an earlier celebration. Reset restored the wallet to 1,000 and preserved session net and proofs. The existing SQLite migration test finished a legacy round, granted 1,000 server coins and successfully verified its original proof after reload.
+
+TypeScript passed. The test suites passed 41 server and wallet checks, seven browser journeys and four production packaging checks. One new browser test plays a 25× Mines result under reduced motion, reloads, and checks that the session contains exactly one round and the correct net gain.
+
+A local production Chromium sample at 1440 × 900 on Intel UHD 620 measured 16.7 ms median frame intervals on the lobby and all four game routes, approximately 60 fps. Over the 2.4-second samples the 95th percentile varied from 16.8 ms (lobby and Mines) to 99.9 ms (Dice). In headless software-rendered Chromium, live Crash measured a 33.3 ms median. These measurements cover this machine, fresh guest rounds and short interactions. The ambient gradient now animates only a small light, and Crash builds its exhaust glow from layered strokes to limit raster cost.
+
+The featured cavern is a 1920 × 640 WebP created with built-in ImageGen. The other four posters reuse the project's original artwork. [Featured artwork](arcade-public/originals/premium/mines-hero.webp)
+
+<details>
+<summary>Original hero artwork prompt</summary>
+
+Wide cinematic landscape 3:1 header artwork for an original premium science-fantasy arcade game named Mines. No typography or marks. A cavern of fractured obsidian, giant translucent sharply faceted cyan aquamarine crystal clusters on the right half erupting out of black hanging rock, cyan shafts of light from above and thin mist, luminous veins reflect on wet black ground. Medium distance immersive dark game environment, photographic render, crisp bevels and specular cyan light, strong depth, almost-black quiet left third for HTML type overlay. Cinematic AAA environment art, high art direction, purposeful composition. Cyan and midnight navy palette, no purple, graphic UI, lettering, numbers, logos, gaming equipment, people or gold. Single continuous ultrawide atmospheric artwork, no border.
+
+</details>
+
+## Earlier Blue Hour · 9 December 2026
 
 **Result: passed.** Compared the chosen 1487 × 1058 concept with a production Chromium capture at the same viewport. The desktop uses the selected split, four stacked original covers, one 5 × 5 preview, one launch button and the shared header wallet. The rendered grid starts at (809, 314) versus approximately (808, 312) in the concept. The illustration and individual gem facets are original. The narrow layout moves the four selectors above the preview. [Concept on the left, implementation on the right](docs/images/blue-hour-comparison.webp) · [Phone lobby, Mines and wallet](docs/images/blue-hour-mobile.webp)
 

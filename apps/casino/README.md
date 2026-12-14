@@ -1,6 +1,6 @@
 # eat.bet original arcade
 
-Play Mines, Crash, Dice and Plinko in the same tab with one wallet of virtual coins. The public Blue Hour lobby uses original artwork. Guests can play without registering.
+Play Mines, Crash, Dice and Plinko in the same tab with one wallet of virtual coins. The Blue Hour lobby features an original crystal cavern, four playable game posters, and shelves for your recent games and favourites. Guests can play without registering.
 
 ## Run locally
 
@@ -10,7 +10,7 @@ The optional studio catalog is disabled by default. Use `SHOW_STUDIO_DEMOS=true 
 
 ## How the arcade works
 
-- The [in-house registry](src/originals/games.ts) defines titles, statuses and local player routes. [Game providers](src/originals/providers.ts) resolve a launch. The [theme](src/originals/theme.css) controls the palette and typography.
+- The [in-house registry](src/originals/games.ts) defines titles, statuses and local player routes. [Game providers](src/originals/providers.ts) resolve a launch. The [theme](src/originals/theme.css) controls the palette, typography, corner radii, shadows and glows.
 - A new anonymous server wallet starts at 1,000 play coins. The server records each stake and gross payout in integer hundredths. Reset restores the starting balance after open rounds settle. Keep the guest cookie and the database to retain access to that wallet.
 - An existing browser with an unfinished round can settle it under its original identity. Its prior proofs remain in that browser. Its old balance is never imported as server funds.
 - Each wager has a seed commitment. After settlement, the player can use the browser's **Verify round** control to reproduce the outcome and payout.
