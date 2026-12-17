@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, RotateCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { getDemoPlayers } from "./provider-offers.js";
 import "./provider-game.css";
 

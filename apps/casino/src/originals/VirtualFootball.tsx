@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { ArrowUpRight, Play, RotateCw, X } from "lucide-react";
+import { useState } from "react";
 import { footballDemos } from "../../shared/game-frames.mjs";
 import { GameFrame } from "../ProviderGame.jsx";
 import "./virtual-football.css";

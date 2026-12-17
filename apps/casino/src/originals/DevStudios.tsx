@@ -1,6 +1,6 @@
+import ProviderGame from "../ProviderGame.jsx";
 import { StudioLibrary } from "./StudioLibrary";
 import { studioById, studioCategories, studioGames } from "./studioCatalog";
-import ProviderGame from "../ProviderGame.jsx";
 import { VirtualFootball } from "./VirtualFootball";
 
 export default function DevStudios({
