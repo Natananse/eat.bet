@@ -1,0 +1,70 @@
+.vf-demos {
+	margin-bottom: 32px;
+}
+.vf-demos h1 {
+	margin: 0;
+	font-size: clamp(26px, 3.6vw, 40px);
+	line-height: 1.1;
+	letter-spacing: -0.052em;
+	font-weight: 690;
+}
+.vf-demos p {
+	margin: 6px 0 16px;
+	font-size: 14px;
+	color: var(--muted);
+}
+.vf-options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	gap: 12px;
+}
+.vf-options button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 18px;
+	text-align: left;
+	color: var(--text);
+	border: 1px solid var(--glass-border);
+	border-radius: var(--radius);
+	background: var(--ambient-light) right center / 60% 160% no-repeat, var(--surface);
+}
+.vf-options button:is(:hover, [aria-pressed="true"]) {
+	background-color: var(--selection);
+	border-color: var(--accent);
+}
+.vf-options strong {
+	font-size: 19px;
+	letter-spacing: -0.03em;
+}
+.vf-options small {
+	display: block;
+	font-size: 13px;
+	color: var(--muted);
+	margin-top: 3px;
+}
+.vf-options svg {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	padding: 9px;
+	border-radius: var(--radius-round);
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+.vf-demos .provider-game {
+	padding: 0;
+}
+.vf-controls {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-block: 10px;
+}
+.vf-controls .oa-secondary {
+	color: var(--text);
+	padding-inline: 12px;
+	min-height: 40px;
+	font-size: 13px;
+}

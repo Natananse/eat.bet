@@ -8,11 +8,19 @@ const launchPaths = new Map([
 	["https://eu-server.ssgportal.com", /^\/GameLauncher\/Loader\.aspx$/],
 ]);
 
+// Public demo pages only. They don't accept an eat.bet session or wallet.
+export const footballDemos = {
+	playradar: "https://demo.playradar.com/virtual",
+	goldenrace: "https://virtual-games.virtustec.com/demo/desktopV5/",
+	goldenraceMobile: "https://virtual-games.virtustec.com/demo/mobileV5/",
+};
+
 // Some launchers redirect the outer frame to the studio that serves the game.
 export const gameFramePolicy =
 	"frame-src " +
 	[
 		...launchPaths.keys(),
+		...Object.values(footballDemos),
 		"https://endorphinademo.com",
 		"https://edemo.endorphina.com",
 		"https://demo.endorphina.com",

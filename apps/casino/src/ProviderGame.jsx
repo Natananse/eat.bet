@@ -3,7 +3,7 @@ import { ArrowLeft, RotateCw } from "lucide-react";
 import { getDemoPlayers } from "./provider-offers.js";
 import "./provider-game.css";
 
-function GameFrame({ name, url }) {
+export function GameFrame({ name, url, previewOnly = false }) {
 	const [status, setStatus] = useState("loading");
 	useEffect(() => {
 		const blocked = (event) => {
@@ -19,8 +19,14 @@ function GameFrame({ name, url }) {
 				<iframe
 					title={name + " demo"}
 					src={url}
-					sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"
-					referrerPolicy="strict-origin-when-cross-origin"
+					sandbox={
+						previewOnly
+							? "allow-scripts allow-same-origin"
+							: "allow-scripts allow-same-origin allow-forms allow-pointer-lock"
+					}
+					referrerPolicy={
+						previewOnly ? "no-referrer" : "strict-origin-when-cross-origin"
+					}
 					allow="autoplay; fullscreen"
 					allowFullScreen
 					onLoad={() =>
