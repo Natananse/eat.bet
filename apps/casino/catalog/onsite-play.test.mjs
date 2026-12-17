@@ -444,6 +444,75 @@ for (const width of [1440, 390]) {
 	});
 }
 
+for (const width of [390, 1280]) {
+	test(`virtual football loads only the chosen demo at ${width}px`, async (t) => {
+		const page = await browser.newPage({
+			viewport: { width, height: 844 },
+		});
+		t.after(() => page.close());
+		page.setDefaultTimeout(10000);
+		const playradar = "https://demo.playradar.com/virtual";
+		const goldenrace =
+			"https://virtual-games.virtustec.com/demo/" +
+			(width === 390 ? "mobileV5/" : "desktopV5/");
+		const requests = [];
+		await page.route(/^https?:/, (route) => {
+			const request = route.request();
+			const url = request.url();
+			if ([origin, studioOrigin].includes(new URL(url).origin))
+				return route.continue();
+			requests.push([url, request.headers().referer]);
+			return route.fulfill({
+				contentType: "text/html",
+				body: `<p>Preview ${requests.length}</p>`,
+			});
+		});
+		await page.goto(origin);
+		await page.getByRole("heading", { name: "Game library" }).waitFor();
+		const link = page.getByRole("link", { name: "Studio & virtual" });
+		assert.equal(await link.count(), 0);
+		await page.goto(studioOrigin);
+		await link.click();
+		const section = page.getByRole("region", { name: "Virtual football" });
+		await section.waitFor();
+		const frame = section.locator("iframe");
+		assert.equal(await frame.count(), 0);
+		assert.deepEqual(requests, []);
+		const preview = section.frameLocator("iframe");
+		await section.getByRole("button", { name: "Sportradar demo" }).click();
+		await preview.getByText("Preview 1").waitFor();
+		assert.equal(
+			await frame.getAttribute("sandbox"),
+			"allow-scripts allow-same-origin",
+		);
+		const external = section.getByRole("link", { name: "Open in new tab" });
+		assert.equal(await external.getAttribute("href"), playradar);
+		assert.equal(await external.getAttribute("rel"), "noopener noreferrer");
+		await section.getByRole("button", { name: "Reload" }).click();
+		await preview.getByText("Preview 2").waitFor();
+		const golden = section.getByRole("button", { name: "GoldenRace demo" });
+		await golden.click();
+		await preview.getByText("Preview 3").waitFor();
+		assert.equal(await external.getAttribute("href"), goldenrace);
+		assert.equal(await frame.count(), 1);
+		assert.ok(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		);
+		await golden.click();
+		assert.equal(await frame.count(), 0);
+		assert.deepEqual(requests, [
+			[playradar, undefined],
+			[playradar, undefined],
+			[goldenrace, undefined],
+		]);
+		await page
+			.getByRole("button", { name: "Play wallet, 1,000 play coins" })
+			.waitFor();
+	});
+}
+
 test("studio demos require a separate opted-in development server", async (t) => {
 	const context = await browser.newContext({
 		viewport: { width: 390, height: 844 },

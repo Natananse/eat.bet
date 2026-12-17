@@ -25,7 +25,9 @@ export function GameFrame({ name, url, previewOnly = false }) {
 							: "allow-scripts allow-same-origin allow-forms allow-pointer-lock"
 					}
 					referrerPolicy={
-						previewOnly ? "no-referrer" : "strict-origin-when-cross-origin"
+						previewOnly
+							? "no-referrer"
+							: "strict-origin-when-cross-origin"
 					}
 					allow="autoplay; fullscreen"
 					allowFullScreen

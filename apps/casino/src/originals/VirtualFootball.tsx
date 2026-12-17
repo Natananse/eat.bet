@@ -7,27 +7,48 @@ import "./virtual-football.css";
 const providers = [
 	{
 		name: "Sportradar",
-		detail: "Playradar · Football leagues and cups",
+		detail: "Playradar leagues and cups",
+		hint: "Playradar may label demo matches “Real Play”.",
 		url: footballDemos.playradar,
 	},
 	{
 		name: "GoldenRace",
-		detail: "Football · Scheduled and instant matches",
+		detail: "Scheduled and instant matches",
+		hint: "Choose Football, then select a league or tournament.",
 		url: footballDemos.goldenrace,
 		mobileUrl: footballDemos.goldenraceMobile,
 	},
 ];
 
+type Provider = (typeof providers)[number];
+
 export function VirtualFootball() {
-	const [demo, setDemo] = useState<{ name: string; url: string } | null>(null);
+	const [demo, setDemo] = useState<Provider | null>(null);
 	const [attempt, setAttempt] = useState(0);
+
+	function toggle(provider: Provider) {
+		if (demo?.name === provider.name) {
+			setDemo(null);
+			return;
+		}
+		// Pick a layout once so rotating the device keeps the session.
+		const url =
+			provider.mobileUrl && matchMedia("(max-width: 900px)").matches
+				? provider.mobileUrl
+				: provider.url;
+		setDemo({ ...provider, url });
+	}
 
 	return (
 		<section className="vf-demos" aria-labelledby="vf-title">
 			<h1 id="vf-title">Virtual football</h1>
-			<p>These demos run on provider sites. Your eat.bet play coins stay here.</p>
+			<p>
+				Choose a provider to open its demo. Your eat.bet play coins stay
+				here.
+			</p>
 			<div className="vf-options">
-				{providers.map(({ name, detail, url, mobileUrl }) => {
+				{providers.map((provider) => {
+					const { name, detail } = provider;
 					const active = name === demo?.name;
 					const Icon = active ? X : Play;
 					return (
@@ -36,11 +57,7 @@ export function VirtualFootball() {
 							key={name}
 							aria-label={name + " demo"}
 							aria-pressed={active}
-							onClick={() => {
-								// Pick a layout once so rotating the device keeps the session.
-								const mobile = mobileUrl && matchMedia("(max-width: 900px)").matches;
-								setDemo(active ? null : { name, url: mobile ? mobileUrl : url });
-							}}
+							onClick={() => toggle(provider)}
 						>
 							<span>
 								<strong>{name}</strong>
@@ -54,7 +71,12 @@ export function VirtualFootball() {
 			{demo && (
 				<div className="provider-game">
 					<div className="vf-controls">
-						<button className="oa-secondary" type="button" onClick={() => setAttempt(attempt + 1)}>
+						<span>{demo.hint}</span>
+						<button
+							className="oa-secondary"
+							type="button"
+							onClick={() => setAttempt(attempt + 1)}
+						>
 							<RotateCw size={15} /> Reload
 						</button>
 						<a
@@ -66,7 +88,12 @@ export function VirtualFootball() {
 							Open in new tab <ArrowUpRight size={16} />
 						</a>
 					</div>
-					<GameFrame key={demo.name + attempt} name={demo.name} url={demo.url} previewOnly />
+					<GameFrame
+						key={demo.name + attempt}
+						name={demo.name}
+						url={demo.url}
+						previewOnly
+					/>
 				</div>
 			)}
 		</section>

@@ -235,7 +235,7 @@ export default function Lobby(props: LobbyProps) {
 										onLink(event, "/dev/studios")
 									}
 								>
-									Studio
+									Studio &amp; virtual
 								</a>
 							) : (
 								<button

@@ -19,6 +19,8 @@
 	gap: 12px;
 }
 .vf-options button {
+	position: relative;
+	overflow: hidden;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -28,7 +30,26 @@
 	color: var(--text);
 	border: 1px solid var(--glass-border);
 	border-radius: var(--radius);
-	background: var(--ambient-light) right center / 60% 160% no-repeat, var(--surface);
+	background: var(--ambient-light), var(--surface);
+}
+.vf-options button::before {
+	content: "";
+	position: absolute;
+	right: -18px;
+	height: 110px;
+	width: 146px;
+	border: 1px solid;
+	border-radius: var(--radius-xs);
+	transform: rotate(-18deg);
+	color: var(--accent);
+	opacity: 0.14;
+	background:
+		linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
+		radial-gradient(circle, transparent 19px, currentColor 19px 20px, transparent 20px);
+	mask-image: linear-gradient(to right, transparent, black);
+}
+.vf-options :is(span, svg) {
+	position: relative;
 }
 .vf-options button:is(:hover, [aria-pressed="true"]) {
 	background-color: var(--selection);
@@ -58,9 +79,16 @@
 }
 .vf-controls {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	justify-content: flex-end;
 	gap: 8px;
 	margin-block: 10px;
+}
+.vf-controls span {
+	margin-right: auto;
+	color: var(--muted);
+	font-size: 13px;
 }
 .vf-controls .oa-secondary {
 	color: var(--text);
