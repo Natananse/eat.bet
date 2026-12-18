@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { kenoRules } from "./ledger.mjs";
 import { getDemoPlayers, hasFreeDemo } from "../src/provider-offers.js";
-import { isGamePlayer } from "../shared/game-frames.mjs";
+import { footballDemos, isGamePlayer } from "../shared/game-frames.mjs";
 
 async function json(path) {
 	return JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
@@ -81,6 +81,44 @@ test("only local games and supported game frames are playable in the lobby", asy
 			(p) => p?.service === "Exactplay Spin",
 		),
 	);
+});
+
+test("virtual football resolves to preview players outside the Cassa snapshot", () => {
+	for (const [id, studio, url] of [
+		["virtual-football-sportradar", "Sportradar", footballDemos.playradar],
+		["virtual-football-goldenrace", "GoldenRace", footballDemos.goldenrace],
+	]) {
+		assert.equal(catalogIds.has(id), false, id);
+		const { primary } = getDemoPlayers({ id });
+		assert.ok(primary, id);
+		assert.equal(primary.studio, studio);
+		assert.equal(primary.url, url);
+		assert.equal(primary.previewOnly, true);
+		if (studio === "GoldenRace") {
+			assert.equal(primary.mobileUrl, footballDemos.goldenraceMobile);
+		}
+	}
+});
+
+test("football frames accept only the exact public demo URLs", () => {
+	assert.deepEqual(footballDemos, {
+		playradar: "https://demo.playradar.com/virtual",
+		goldenrace: "https://virtual-games.virtustec.com/demo/desktopV5/",
+		goldenraceMobile: "https://virtual-games.virtustec.com/demo/mobileV5/",
+	});
+	for (const url of Object.values(footballDemos)) {
+		assert.ok(isGamePlayer({ url }), url);
+		for (const modified of [
+			url + "extra",
+			url + "?gameMode=REAL",
+			url + "#extra",
+			url.replace("https:", "http:"),
+			url.replace("://", "://user:pass@"),
+			url.replace("://", "://other."),
+		]) {
+			assert.equal(isGamePlayer({ url: modified }), false, modified);
+		}
+	}
 });
 
 test("every archived source cover has a WebP header", async () => {
