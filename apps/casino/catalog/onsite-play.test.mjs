@@ -469,7 +469,7 @@ for (const width of [390, 1280]) {
 		});
 		await page.goto(origin);
 		await page.getByRole("heading", { name: "Game library" }).waitFor();
-		const link = page.getByRole("link", { name: "Studio & virtual" });
+		const link = page.getByRole("link", { name: "Studio" });
 		assert.equal(await link.count(), 0);
 		await page.goto(studioOrigin);
 		await link.click();
