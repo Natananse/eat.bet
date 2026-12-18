@@ -1,4 +1,4 @@
-import { ArrowLeft, RotateCw } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getDemoPlayers } from "./provider-offers.js";
 import "./provider-game.css";
@@ -53,6 +53,8 @@ export default function ProviderGame({ game, onClose }) {
 	const { primary, alternate } = getDemoPlayers(game);
 	const [player, setPlayer] = useState(primary);
 	const [attempt, setAttempt] = useState(0);
+	// Choose the layout once. Rotating the device must not restart a demo.
+	const [mobile] = useState(() => matchMedia("(max-width: 900px)").matches);
 	const back = useRef(null);
 
 	useEffect(() => {
@@ -61,7 +63,7 @@ export default function ProviderGame({ game, onClose }) {
 	}, []);
 
 	const otherPlayer = player === primary ? alternate : primary;
-	const frameKey = player.url + ":" + attempt;
+	const url = mobile && player.mobileUrl ? player.mobileUrl : player.url;
 	return (
 		<section
 			className="provider-game"
@@ -81,11 +83,19 @@ export default function ProviderGame({ game, onClose }) {
 			<header className="player-heading">
 				<h1 id="provider-game-title">{game.name}</h1>
 				<p>
-					{player.studio} · Studio demo · Uses the studio’s practice
-					balance
+					{player.studio} · Studio demo ·{" "}
+					{player.previewOnly
+						? "Your eat.bet play coins stay here."
+						: "Uses the studio’s practice balance"}
 				</p>
+				{player.hint && <p>{player.hint}</p>}
 			</header>
-			<GameFrame key={frameKey} name={game.name} url={player.url} />
+			<GameFrame
+				key={`${url}:${attempt}`}
+				name={game.name}
+				url={url}
+				previewOnly={player.previewOnly}
+			/>
 			<div className="player-controls">
 				<button
 					type="button"
@@ -93,6 +103,11 @@ export default function ProviderGame({ game, onClose }) {
 				>
 					<RotateCw size={15} /> Reload game
 				</button>
+				{player.previewOnly && (
+					<a href={url} target="_blank" rel="noopener noreferrer">
+						Open in new tab <ArrowUpRight size={16} />
+					</a>
+				)}
 				{otherPlayer && (
 					<button
 						type="button"

@@ -1,16 +1,18 @@
 .provider-game {
 	padding: 18px 20px 32px;
 }
-.provider-game button {
+.provider-game :is(button, a) {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
 	min-height: 44px;
 	padding: 0 8px;
+	background: transparent;
+	border: 0;
 	color: var(--muted);
 	font-size: 14px;
 }
-.provider-game button:hover {
+.provider-game :is(button, a):hover {
 	color: var(--text);
 }
 .provider-game .player-back {
@@ -34,7 +36,7 @@
 	overflow: hidden;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-control);
-	background: var(--panel);
+	background: var(--surface);
 }
 .player-status {
 	position: absolute;
