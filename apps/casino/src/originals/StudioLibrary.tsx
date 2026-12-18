@@ -13,6 +13,7 @@ import "./studioLibrary.css";
 
 import atlas from "./studio-art/atlas.webp";
 import editionAtlas from "./studio-art/editions.webp";
+import footballAtlas from "./studio-art/football.webp";
 const editions: Readonly<Record<string, number>> = {
 	"classic keno": 0,
 	"fast keno": 1,
@@ -69,6 +70,13 @@ function titleHash(value: string) {
 
 // The atlas is original library art. A locally commissioned title cover can take its place.
 export function studioCoverStyle(game: StudioGame): CSSProperties {
+	if (game.footballCover) {
+		return {
+			backgroundImage: `url("${footballAtlas}")`,
+			backgroundSize: "100% auto",
+			backgroundPosition: `center ${game.footballCover}`,
+		};
+	}
 	const hash = titleHash(game.id);
 	if (
 		game.thumbnail &&

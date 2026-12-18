@@ -6,6 +6,7 @@ export interface StudioGame {
 	title: string;
 	provider: string;
 	thumbnail: string;
+	footballCover?: "top" | "bottom";
 	route: string;
 	status: "available" | "catalog_only";
 	categoryIds: string[];
