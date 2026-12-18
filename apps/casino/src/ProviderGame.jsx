@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { getDemoPlayers } from "./provider-offers.js";
 import "./provider-game.css";
 
-export function GameFrame({ name, url, previewOnly = false }) {
+function GameFrame({ name, url, previewOnly = false }) {
 	const [status, setStatus] = useState("loading");
 	useEffect(() => {
 		const blocked = (event) => {

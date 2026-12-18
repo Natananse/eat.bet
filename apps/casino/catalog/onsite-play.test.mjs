@@ -473,25 +473,36 @@ for (const width of [390, 1280]) {
 		assert.equal(await link.count(), 0);
 		await page.goto(studioOrigin);
 		await link.click();
-		const section = page.getByRole("region", { name: "Virtual football" });
+		const section = page.getByRole("region", { name: "Studio games" });
 		await section.waitFor();
-		const frame = section.locator("iframe");
+		const category = section.getByRole("combobox", {
+			name: "Game category",
+		});
+		await category.selectOption("virtual-football");
+		assert.equal(await section.locator("article").count(), 2);
+		const frame = page.locator("iframe");
 		assert.equal(await frame.count(), 0);
 		assert.deepEqual(requests, []);
-		const preview = section.frameLocator("iframe");
-		await section.getByRole("button", { name: "Sportradar demo" }).click();
+		const preview = page.frameLocator("iframe");
+		await section
+			.getByRole("link", { name: "Play Virtual football by Sportradar" })
+			.click();
 		await preview.getByText("Preview 1").waitFor();
 		assert.equal(
 			await frame.getAttribute("sandbox"),
 			"allow-scripts allow-same-origin",
 		);
-		const external = section.getByRole("link", { name: "Open in new tab" });
+		const external = page.getByRole("link", { name: "Open in new tab" });
 		assert.equal(await external.getAttribute("href"), playradar);
 		assert.equal(await external.getAttribute("rel"), "noopener noreferrer");
-		await section.getByRole("button", { name: "Reload" }).click();
+		await page.getByRole("button", { name: "Reload game" }).click();
 		await preview.getByText("Preview 2").waitFor();
-		const golden = section.getByRole("button", { name: "GoldenRace demo" });
-		await golden.click();
+		const back = page.getByRole("button", { name: "Back to games" });
+		await back.click();
+		await category.selectOption("virtual-football");
+		await section
+			.getByRole("link", { name: "Play Virtual football by GoldenRace" })
+			.click();
 		await preview.getByText("Preview 3").waitFor();
 		assert.equal(await external.getAttribute("href"), goldenrace);
 		assert.equal(await frame.count(), 1);
@@ -500,7 +511,8 @@ for (const width of [390, 1280]) {
 				() => document.documentElement.scrollWidth <= innerWidth,
 			),
 		);
-		await golden.click();
+		await back.click();
+		await section.waitFor();
 		assert.equal(await frame.count(), 0);
 		assert.deepEqual(requests, [
 			[playradar, undefined],

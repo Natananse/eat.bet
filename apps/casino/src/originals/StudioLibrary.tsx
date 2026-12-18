@@ -8,7 +8,11 @@ import {
 	Search,
 	X,
 } from "lucide-react";
-import { studioCategories, type StudioGame } from "./studioCatalog";
+import {
+	footballCategory,
+	studioCategories,
+	type StudioGame,
+} from "./studioCatalog";
 import "./studioLibrary.css";
 
 import atlas from "./studio-art/atlas.webp";
@@ -223,7 +227,9 @@ export function StudioLibrary({
 			: null;
 		const matches = games.filter((game) => {
 			if (category && !game.categoryIds.includes(category)) return false;
-			const text = (game.title + " " + game.provider).toLocaleLowerCase();
+			const text = [game.title, game.provider, game.service]
+				.join(" ")
+				.toLocaleLowerCase();
 			return terms.every((term) => text.includes(term));
 		});
 		if (order)
@@ -252,7 +258,7 @@ export function StudioLibrary({
 		status === "all"
 			? matches
 			: matches.filter((game) => game.status === status);
-	const Heading = firstCategory ? "h1" : "h2";
+	const demos = footballCategory.gameIds.length;
 	function reset() {
 		setQuery("");
 		setStatus("all");
@@ -263,11 +269,11 @@ export function StudioLibrary({
 		<section className="studio-library" aria-labelledby="sl-title">
 			<header className="sl-header">
 				<div>
-					<Heading id="sl-title">Studio games</Heading>
+					<h1 id="sl-title">Studio games</h1>
 					<p>
-						{games.length.toLocaleString()}{" "}
-						{games.length === 1 ? "title" : "titles"} from the Cassa
-						catalog
+						{(games.length - demos).toLocaleString()} catalog titles
+						{" · "}
+						{demos} virtual football demos
 					</p>
 				</div>
 				<div className="sl-search">

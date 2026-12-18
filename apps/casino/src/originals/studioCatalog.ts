@@ -1,5 +1,5 @@
 import snapshot from "../../catalog/catalog.json";
-import { getDemoPlayers } from "../provider-offers.js";
+import { footballOffers, getDemoPlayers } from "../provider-offers.js";
 
 export interface StudioGame {
 	id: string;
@@ -7,19 +7,47 @@ export interface StudioGame {
 	provider: string;
 	thumbnail: string;
 	footballCover?: "top" | "bottom";
+	service?: string;
 	route: string;
 	status: "available" | "catalog_only";
 	categoryIds: string[];
 }
 
-// Preserve the source's ordering and IDs, including separate editions with identical titles.
-export const studioCategories = snapshot.categories.map(
-	({ slug, title, gameIds }) => ({ id: slug, title, gameIds }),
-);
-export const studioGames: StudioGame[] = snapshot.games.map((entry) => ({
-	id: entry.id,
-	title: entry.title,
-	provider: entry.provider,
+export const footballCategory = {
+	id: "virtual-football",
+	title: "Virtual football",
+	gameIds: footballOffers.map((offer) => offer.id),
+};
+
+export const studioCategories = [
+	footballCategory,
+	...snapshot.categories.map(({ slug, title, gameIds }) => ({
+		id: slug,
+		title,
+		gameIds,
+	})),
+];
+
+// Keep the original grid order and source IDs, even for identically named titles.
+const listings = [
+	...snapshot.games.map(({ id, title, provider }) => ({
+		id,
+		title,
+		provider,
+	})),
+	...footballOffers.map(
+		({ id, studio, service }) =>
+			({
+				id,
+				title: footballCategory.title,
+				provider: studio,
+				service,
+				footballCover: studio === "Sportradar" ? "top" : "bottom",
+			}) as const,
+	),
+];
+export const studioGames: StudioGame[] = listings.map((entry) => ({
+	...entry,
 	thumbnail: "",
 	route: "/games/studio/" + entry.id,
 	status: getDemoPlayers(entry).primary ? "available" : "catalog_only",

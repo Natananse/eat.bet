@@ -1,7 +1,6 @@
-import ProviderGame from "../ProviderGame.jsx";
 import { StudioLibrary } from "./StudioLibrary";
 import { studioById, studioCategories, studioGames } from "./studioCatalog";
-import { VirtualFootball } from "./VirtualFootball";
+import ProviderGame from "../ProviderGame.jsx";
 
 export default function DevStudios({
 	path,
@@ -35,16 +34,13 @@ export default function DevStudios({
 		? studioCategories.find((item) => item.id === path.split("/").at(-1))
 		: undefined;
 	return (
-		<>
-			{path === "/dev/studios" && <VirtualFootball />}
-			<StudioLibrary
-				key={path}
-				games={studioGames}
-				initialCategory={category?.id}
-				favourites={favourites}
-				onSave={onSave}
-				onLaunch={(game) => navigate(game.route)}
-			/>
-		</>
+		<StudioLibrary
+			key={path}
+			games={studioGames}
+			initialCategory={category?.id}
+			favourites={favourites}
+			onSave={onSave}
+			onLaunch={(game) => navigate(game.route)}
+		/>
 	);
 }
