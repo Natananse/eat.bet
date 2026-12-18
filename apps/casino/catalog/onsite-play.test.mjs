@@ -425,6 +425,9 @@ for (const width of [1440, 390]) {
 
 		for (const path of [
 			"/dev/studios",
+			"/games/category/virtual-football",
+			"/games/studio/virtual-football-sportradar",
+			"/games/studio/virtual-football-goldenrace",
 			"/games/category/keno-and-spin",
 			"/games/studio/019c4c1e-38a6-7dcc-85b5-b00ed1ef4864",
 		]) {
@@ -469,17 +472,39 @@ for (const width of [390, 1280]) {
 		});
 		await page.goto(origin);
 		await page.getByRole("heading", { name: "Game library" }).waitFor();
-		const link = page.getByRole("link", { name: "Studio" });
+		const link = page.getByRole("link", { name: "Studio", exact: true });
 		assert.equal(await link.count(), 0);
 		await page.goto(studioOrigin);
+		await page
+			.getByRole("region", { name: "Featured game" })
+			.getByRole("link", { name: "Play Mines", exact: true })
+			.waitFor();
 		await link.click();
 		const section = page.getByRole("region", { name: "Studio games" });
 		await section.waitFor();
+		assert.equal(
+			await page.getByRole("heading").first().innerText(),
+			"Studio games",
+		);
+		assert.equal(await section.locator("article").count(), 24);
+		const search = section.getByRole("searchbox");
+		await search.fill("playradar");
+		assert.equal(await section.locator("article").count(), 1);
+		await section.getByText("Sportradar", { exact: true }).waitFor();
+		await search.fill("virtual football");
 		const category = section.getByRole("combobox", {
 			name: "Game category",
 		});
 		await category.selectOption("virtual-football");
 		assert.equal(await section.locator("article").count(), 2);
+		await section
+			.getByRole("button", { name: "Playable", exact: true })
+			.click();
+		const save = section.getByRole("button", {
+			name: /Virtual football by GoldenRace favourite/,
+		});
+		await save.click();
+		assert.equal(await save.getAttribute("aria-pressed"), "true");
 		const frame = page.locator("iframe");
 		assert.equal(await frame.count(), 0);
 		assert.deepEqual(requests, []);
@@ -500,6 +525,8 @@ for (const width of [390, 1280]) {
 		const back = page.getByRole("button", { name: "Back to games" });
 		await back.click();
 		assert.equal(await category.inputValue(), "virtual-football");
+		assert.equal(await search.inputValue(), "virtual football");
+		assert.equal(await save.getAttribute("aria-pressed"), "true");
 		assert.equal(
 			await page.locator(":focus").getAttribute("href"),
 			"/games/studio/virtual-football-sportradar",
@@ -527,6 +554,10 @@ for (const width of [390, 1280]) {
 		await page
 			.getByRole("button", { name: "Play wallet, 1,000 play coins" })
 			.waitFor();
+		await page.goto(studioOrigin + "/games/category/virtual-football");
+		assert.equal(await category.inputValue(), "virtual-football");
+		assert.equal(await save.getAttribute("aria-pressed"), "true");
+		assert.equal(await frame.count(), 0);
 	});
 }
 
