@@ -499,7 +499,11 @@ for (const width of [390, 1280]) {
 		await preview.getByText("Preview 2").waitFor();
 		const back = page.getByRole("button", { name: "Back to games" });
 		await back.click();
-		await category.selectOption("virtual-football");
+		assert.equal(await category.inputValue(), "virtual-football");
+		assert.equal(
+			await page.locator(":focus").getAttribute("href"),
+			"/games/studio/virtual-football-sportradar",
+		);
 		await section
 			.getByRole("link", { name: "Play Virtual football by GoldenRace" })
 			.click();
@@ -513,6 +517,7 @@ for (const width of [390, 1280]) {
 		);
 		await back.click();
 		await section.waitFor();
+		assert.equal(await category.inputValue(), "virtual-football");
 		assert.equal(await frame.count(), 0);
 		assert.deepEqual(requests, [
 			[playradar, undefined],

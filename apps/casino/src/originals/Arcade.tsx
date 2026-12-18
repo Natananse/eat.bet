@@ -276,7 +276,7 @@ export function Arcade() {
 			{/* A route key restarts the short entrance only on navigation. Balance ticks
 			    and round updates keep the live board and its keyboard focus in place. */}
 			<main
-				key={path}
+				key={dev ? "studios" : path}
 				className={browse ? "premium-main" : "oa-game-main"}
 			>
 				{browse ? (
