@@ -8,7 +8,14 @@ Use Node 22.13 or later. From this directory, run `npm ci`, `npm run build`, the
 
 The optional studio catalog is disabled by default. Use `SHOW_STUDIO_DEMOS=true npm run dev` and visit `/dev/studios` to inspect the saved catalog and its available embedded demos during development. A production build always uses the originals-only lobby.
 
-Choose **Studio** in the development lobby, then choose **Virtual football** from the category menu. Select [Sportradar (Playradar)](https://demo.playradar.com/virtual) for leagues and cups or [GoldenRace](https://virtual-games.virtustec.com/demo/) and then **Football**. Only the selected demo loads. Choose **Back to games** to close it. If a provider blocks embedded play, use **Open in new tab**.
+### Virtual football
+
+Choose **Studio** in the development lobby, then **Virtual football** in the category menu. You can also open `/games/category/virtual-football` or search for a provider. The two demo cards use the same controls as the other Studio games.
+
+- [Sportradar (Playradar)](https://demo.playradar.com/virtual) opens the leagues and cups catalog.
+- [GoldenRace](https://virtual-games.virtustec.com/demo/) opens its mobile or desktop demo. Choose **Football** to see the matches.
+
+Only the selected demo loads. **Back to games** closes it and returns to the filtered grid. If a provider blocks embedded play, use **Open in new tab**.
 
 These previews use the providers’ public demo sites without API keys. Playradar can label games “Real Play” within its demo site. The app sends neither player credentials nor play coins to either provider. No odds feed, settlement API or real-money account is connected.
 

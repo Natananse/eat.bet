@@ -31,6 +31,19 @@ Wide cinematic landscape 3:1 header artwork for an original premium science-fant
 
 </details>
 
+## Studio football cards
+
+The Studio grid keeps the imported catalog in its original order. Two local entries appear under **Virtual football**. In the browser tests the provider pages are replaced with test responses so the checks can cover navigation, reload, favourites and wallet isolation without contacting either service.
+
+The [football card artwork](src/originals/studio-art/football.webp) is a single WebP sheet made with built-in ImageGen. Each card uses one half of the sheet. The graphic is imported only by the development Studio library.
+
+<details>
+<summary>Football artwork brief</summary>
+
+Create one 3:4 portrait sheet of polished 3D game art with two equal landscape panels stacked vertically, edge to edge. The upper panel shows a black and white football flying through a luminous cyan stadium under floodlights, with arcs of motion. The lower panel shows a sculpted gold trophy and a black and white football on an emerald pitch under warm stadium lights at sunset. Center the subjects and keep them readable at thumbnail size. Omit text, logos, people, borders and gaps.
+
+</details>
+
 ## Earlier Blue Hour · 9 December 2026
 
 **Result: passed.** Compared the chosen 1487 × 1058 concept with a production Chromium capture at the same viewport. The desktop uses the selected split, four stacked original covers, one 5 × 5 preview, one launch button and the shared header wallet. The rendered grid starts at (809, 314) versus approximately (808, 312) in the concept. The illustration and individual gem facets are original. The narrow layout moves the four selectors above the preview. [Concept on the left, implementation on the right](docs/images/blue-hour-comparison.webp) · [Phone lobby, Mines and wallet](docs/images/blue-hour-mobile.webp)
