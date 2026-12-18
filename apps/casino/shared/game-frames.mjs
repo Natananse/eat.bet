@@ -14,13 +14,14 @@ export const footballDemos = {
 	goldenrace: "https://virtual-games.virtustec.com/demo/desktopV5/",
 	goldenraceMobile: "https://virtual-games.virtustec.com/demo/mobileV5/",
 };
+const footballUrls = new Set(Object.values(footballDemos));
 
 // Some launchers redirect the outer frame to the studio that serves the game.
 export const gameFramePolicy =
 	"frame-src " +
 	[
 		...launchPaths.keys(),
-		...Object.values(footballDemos),
+		...footballUrls,
 		"https://endorphinademo.com",
 		"https://edemo.endorphina.com",
 		"https://demo.endorphina.com",
@@ -31,6 +32,8 @@ export const gameFramePolicy =
 
 export function isGamePlayer(entry) {
 	if (!entry) return false;
+	// Football previews never take account, session or game mode parameters.
+	if (footballUrls.has(entry.url)) return true;
 	try {
 		const url = new URL(entry.url);
 		const path = launchPaths.get(url.origin);
